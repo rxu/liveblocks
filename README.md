@@ -180,7 +180,12 @@ handlers (`notifications`, `pm`, `online`) use the same mechanism.
 - The online block wraps the original `TOTAL_USERS_ONLINE` and
   `LOGGED_IN_USER_LIST` values in `span[data-liveboardupdate]` elements and
   updates only their contents, leaving `RECORD_USERS`, `LEGEND` and content
-  injected by other extensions untouched.
+  injected by other extensions untouched. On pages where core scopes the
+  online list to a forum (`viewforum.php`, `viewtopic.php`), the client
+  receives a session-signed scope token from the page-header listener; the
+  server validates it and serves the same forum-scoped list. Unsigned or
+  forged scope parameters fall back to the global list; guests do not get
+  scoped live updates because they have no secret signing salt.
 - For notifications without a URL, the "mark read" link is rebuilt with
   `redirect` pointing to the real current page URL; the server accepts only
   local addresses and converts them to a path relative to the phpBB root.

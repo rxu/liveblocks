@@ -10,6 +10,7 @@
 
 namespace rxu\liveboardupdate\event;
 
+use rxu\liveboardupdate\blocks\online_block;
 use rxu\liveboardupdate\core\block_registry;
 use rxu\liveboardupdate\core\settings;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -81,8 +82,29 @@ class listener implements EventSubscriberInterface
 				continue;
 			}
 
+			$online_item_id = 0;
+			$online_scope_hash = '';
+
 			if ($name === 'online')
 			{
+				// Core scopes the online list to an item (e.g. the current forum
+				// on viewforum.php/viewtopic.php) when item_id > 0.
+				$online_item_id = max(0, (int) $event['item_id']);
+
+				if ($online_item_id > 0)
+				{
+					if ($event['item'] !== online_block::SCOPE_ITEM_FORUM)
+					{
+						continue;
+					}
+
+					$online_scope_hash = online_block::get_scope_hash(online_block::SCOPE_ITEM_FORUM, $online_item_id, $this->user);
+					if ($online_scope_hash === '')
+					{
+						continue;
+					}
+				}
+
 				if (empty($event['display_online_list']) || !$this->wrap_online_vars())
 				{
 					continue;
@@ -94,6 +116,15 @@ class listener implements EventSubscriberInterface
 				'url'		=> $this->controller_helper->route('rxu_liveboardupdate_live', ['block' => $name]),
 				'interval'	=> $this->settings->get_interval($name),
 			];
+
+			if ($online_item_id > 0)
+			{
+				$block_config['params'] = [
+					'item'		=> online_block::SCOPE_ITEM_FORUM,
+					'item_id'	=> $online_item_id,
+					'hash'		=> $online_scope_hash,
+				];
+			}
 
 			$client_blocks[] = $block_config;
 		}

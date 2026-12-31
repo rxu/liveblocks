@@ -54,6 +54,8 @@ services:
         arguments:
             - '@config'
             - '@auth'
+            - '@request'
+            - '@user'
         tags:
             - { name: rxu.liveboardupdate.live_block }
 

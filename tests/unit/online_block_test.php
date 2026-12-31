@@ -24,6 +24,12 @@ class online_block_test extends \phpbb_test_case
 	/** @var \phpbb\auth\auth|\PHPUnit\Framework\MockObject\MockObject */
 	protected $auth;
 
+	/** @var \phpbb\request\request_interface|\PHPUnit\Framework\MockObject\MockObject */
+	protected $request;
+
+	/** @var array */
+	protected $request_vars = [];
+
 	protected function setUp(): void
 	{
 		parent::setUp();
@@ -31,6 +37,7 @@ class online_block_test extends \phpbb_test_case
 		global $config, $db, $user, $auth, $phpbb_dispatcher, $phpbb_path_helper, $_SID, $_EXTRA_URL;
 
 		$this->queries = [];
+		$this->request_vars = [];
 		$this->config = new \phpbb\config\config([
 			'load_online'			=> 1,
 			'load_online_time'		=> 5,
@@ -60,7 +67,11 @@ class online_block_test extends \phpbb_test_case
 		];
 
 		$this->user = $this->createMock(\phpbb\user::class);
-		$this->user->data = [];
+		$this->user->data = [
+			'user_id'			=> 2,
+			'user_form_salt'	=> 'test_form_salt',
+		];
+		$this->user->session_id = 'test_session';
 		$this->user->method('__get')
 			->willReturnCallback(function ($name) use ($lang)
 			{
@@ -82,6 +93,13 @@ class online_block_test extends \phpbb_test_case
 			->willReturn(true);
 		$auth = $this->auth;
 
+		$this->request = $this->createMock(\phpbb\request\request_interface::class);
+		$this->request->method('variable')
+			->willReturnCallback(function ($name, $default = '')
+			{
+				return array_key_exists($name, $this->request_vars) ? $this->request_vars[$name] : $default;
+			});
+
 		$phpbb_dispatcher = new \phpbb_mock_event_dispatcher();
 		$phpbb_path_helper = null;
 		$_SID = '';
@@ -92,7 +110,9 @@ class online_block_test extends \phpbb_test_case
 	{
 		return new \rxu\liveboardupdate\blocks\online_block(
 			$config === null ? $this->config : new \phpbb\config\config($config),
-			$this->auth
+			$this->auth,
+			$this->request,
+			$this->user
 		);
 	}
 
@@ -146,13 +166,20 @@ class online_block_test extends \phpbb_test_case
 		$filters = [
 			['item' => 'user', 'item_id' => 2],
 			['item' => 'forum', 'item_id' => 5],
+			['item' => 'forum', 'item_id' => 5, 'hash' => 'invalid'],
 			['item' => 'topic', 'item_id' => 5],
 			['item' => 'missing_column', 'item_id' => 5],
+			[
+				'item'		=> 'user',
+				'item_id'	=> 2,
+				'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('user', 2, $this->user),
+			],
 		];
 
 		foreach ($filters as $filter)
 		{
-			$data = $block->get_data($filter);
+			$this->request_vars = $filter;
+			$data = $block->get_data([]);
 			$sql = end($this->queries);
 
 			$this->assertStringNotContainsString('session_user_id = 2', $sql);
@@ -160,9 +187,45 @@ class online_block_test extends \phpbb_test_case
 			$this->assertStringNotContainsString('session_topic_id', $sql);
 			$this->assertStringNotContainsString('session_missing_column_id', $sql);
 			$this->assertStringContainsString('ONLINE_USERS_TOTAL', $data['total_online']);
-			$this->assertStringNotContainsString('Browsing topic', $data['online_userlist']);
+			$this->assertStringNotContainsString('Browsing', $data['online_userlist']);
 			$this->assertStringContainsString('No online users', $data['online_userlist']);
 		}
+	}
+
+	public function test_get_data_uses_signed_forum_scope()
+	{
+		$this->request_vars = [
+			'item'		=> 'forum',
+			'item_id'	=> 5,
+			'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 5, $this->user),
+		];
+
+		$block = $this->get_block();
+		$data = $block->get_data([]);
+
+		$this->assertStringContainsString('session_forum_id = 5', $this->queries[0]);
+		$this->assertStringNotContainsString('session_user_id =', $this->queries[0]);
+		$this->assertStringContainsString('Browsing forum', $data['online_userlist']);
+		$this->assertStringNotContainsString('Registered users', $data['online_userlist']);
+	}
+
+	public function test_scope_hash_requires_authenticated_session()
+	{
+		$this->user->data['user_id'] = ANONYMOUS;
+		$this->user->data['user_form_salt'] = '';
+
+		$this->assertSame('', \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 5, $this->user));
+		$this->assertFalse(\rxu\liveboardupdate\blocks\online_block::is_valid_scope_hash('', 'forum', 5, $this->user));
+
+		$this->request_vars = [
+			'item'		=> 'forum',
+			'item_id'	=> 5,
+			'hash'		=> '',
+		];
+		$data = $this->get_block()->get_data([]);
+
+		$this->assertStringNotContainsString('session_forum_id =', $this->queries[0]);
+		$this->assertStringContainsString('Registered users', $data['online_userlist']);
 	}
 
 	public function test_get_data_hides_userlist_without_viewonline_permission()

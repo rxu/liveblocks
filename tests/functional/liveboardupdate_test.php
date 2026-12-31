@@ -166,6 +166,18 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
 	}
 
+	public function test_guest_gets_no_scoped_online_update_on_forum_pages()
+	{
+		foreach (['viewforum.php?f=2', 'viewtopic.php?t=1'] as $page)
+		{
+			$crawler = self::request('GET', $page);
+			$content = self::get_content();
+
+			$this->assertStringNotContainsString('LIVEBOARDUPDATE_CONFIG', $content, $page);
+			$this->assertSame(0, $crawler->filter('[data-liveboardupdate]')->count(), $page);
+		}
+	}
+
 	public function test_page_config_for_logged_in_user()
 	{
 		$this->login();
@@ -185,6 +197,61 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString('live/online', $blocks['online']['url']);
 		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
 		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+	}
+
+	public function test_online_block_uses_signed_scope_on_forum_scoped_pages()
+	{
+		$this->login();
+
+		$scope_params = [];
+
+		foreach (['viewforum.php?f=2', 'viewtopic.php?t=1'] as $page)
+		{
+			$crawler = self::request('GET', $page);
+			$config = $this->get_live_config(self::get_content());
+			$blocks = $this->blocks_by_name($config);
+
+			$this->assertArrayHasKey('online', $blocks, $page);
+			$this->assertArrayHasKey('notifications', $blocks, $page);
+			$this->assertArrayHasKey('pm', $blocks, $page);
+			// Core templates output only LOGGED_IN_USER_LIST on forum pages.
+			$this->assertSame(0, $crawler->filter('[data-liveboardupdate="total_online"]')->count(), $page);
+			$this->assertSame(1, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count(), $page);
+
+			$params = $blocks['online']['params'];
+			$this->assertSame('forum', $params['item'], $page);
+			$this->assertSame(2, $params['item_id'], $page);
+			$this->assertNotEmpty($params['hash'], $page);
+			$scope_params = $params;
+
+			$this->ajax_request('app.php/live/online', $params);
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertNotEmpty($data['data']['total_online']);
+			$this->assertStringContainsString('admin', $data['data']['online_userlist']);
+		}
+
+		// Forged or unsigned scope parameters must fall back to the global list.
+		$this->ajax_request('app.php/live/online');
+		$global = $this->get_json_response(200);
+
+		$forged_requests = [
+			['item' => 'forum', 'item_id' => $scope_params['item_id']],
+			['item' => 'forum', 'item_id' => $scope_params['item_id'], 'hash' => 'invalid'],
+			['item' => 'forum', 'item_id' => 9999, 'hash' => $scope_params['hash']],
+			['item' => 'user', 'item_id' => 2, 'hash' => $scope_params['hash']],
+		];
+
+		foreach ($forged_requests as $params)
+		{
+			$this->ajax_request('app.php/live/online', $params);
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertSame(
+				$this->normalize_online_data($global['data']),
+				$this->normalize_online_data($data['data'])
+			);
+		}
 	}
 
 	public function test_ajax_endpoint_requires_ajax_header()

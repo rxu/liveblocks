@@ -48,8 +48,11 @@ class listener_test extends \phpbb_test_case
 		$this->template = $this->createMock(\phpbb\template\template::class);
 		$this->user = $this->createMock(\phpbb\user::class);
 		$this->user->data = [
-			'is_bot'	=> false,
+			'is_bot'			=> false,
+			'user_id'			=> 2,
+			'user_form_salt'	=> 'test_form_salt',
 		];
+		$this->user->session_id = 'test_session';
 		$this->controller_helper = $this->createMock(\phpbb\controller\helper::class);
 	}
 
@@ -285,6 +288,110 @@ class listener_test extends \phpbb_test_case
 				'interval'	=> 15,
 			],
 		], $config['blocks']);
+	}
+
+	public function test_online_block_wraps_template_variables_with_signed_scope()
+	{
+		$this->registry->method('get_blocks')
+			->willReturn([
+				'online'		=> $this->create_block('online'),
+				'notifications'	=> $this->create_block('notifications'),
+			]);
+		$this->mock_routes([
+			'online'		=> '/live/online',
+			'notifications'	=> '/live/notifications',
+		]);
+		$this->template->method('retrieve_var')
+			->willReturnMap([
+				['TOTAL_USERS_ONLINE', 'Total users online'],
+				['LOGGED_IN_USER_LIST', 'Users online'],
+				['U_VIEWONLINE', 'viewonline.php'],
+			]);
+
+		$assigned_vars = [];
+		$this->template->expects($this->exactly(2))
+			->method('assign_var')
+			->willReturnCallback(function ($name, $value) use (&$assigned_vars)
+			{
+				$assigned_vars[$name] = $value;
+			});
+
+		$template_vars = [];
+		$this->template->expects($this->once())
+			->method('assign_vars')
+			->willReturnCallback(function ($vars) use (&$template_vars)
+			{
+				$template_vars = $vars;
+			});
+
+		$event = new \phpbb\event\data([
+			'display_online_list'	=> true,
+			'item'					=> 'forum',
+			'item_id'				=> 2,
+		]);
+
+		$this->create_listener()->page_header_after($event);
+
+		$this->assertSame([
+			'TOTAL_USERS_ONLINE'	=> '<span data-liveboardupdate="total_online">Total users online</span>',
+			'LOGGED_IN_USER_LIST'	=> '<span data-liveboardupdate="online_userlist">Users online</span>',
+		], $assigned_vars);
+
+		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$online_config = $config['blocks'][0];
+		$this->assertSame('online', $online_config['name']);
+		$this->assertSame([
+			'item'		=> 'forum',
+			'item_id'	=> 2,
+			'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 2, $this->user),
+		], $online_config['params']);
+		$this->assertTrue(\rxu\liveboardupdate\blocks\online_block::is_valid_scope_hash($online_config['params']['hash'], 'forum', 2, $this->user));
+	}
+
+	public function test_online_block_is_skipped_for_guest_on_item_scoped_pages()
+	{
+		$this->user->data['user_id'] = ANONYMOUS;
+		$this->user->data['user_form_salt'] = '';
+		$this->registry->method('get_blocks')
+			->willReturn([
+				'online'	=> $this->create_block('online'),
+			]);
+		$this->template->expects($this->never())
+			->method('retrieve_var');
+		$this->template->expects($this->never())
+			->method('assign_var');
+		$this->template->expects($this->never())
+			->method('assign_vars');
+
+		$event = new \phpbb\event\data([
+			'display_online_list'	=> true,
+			'item'					=> 'forum',
+			'item_id'				=> 2,
+		]);
+
+		$this->create_listener()->page_header_after($event);
+	}
+
+	public function test_online_block_is_skipped_for_unsupported_item_scope()
+	{
+		$this->registry->method('get_blocks')
+			->willReturn([
+				'online'	=> $this->create_block('online'),
+			]);
+		$this->template->expects($this->never())
+			->method('retrieve_var');
+		$this->template->expects($this->never())
+			->method('assign_var');
+		$this->template->expects($this->never())
+			->method('assign_vars');
+
+		$event = new \phpbb\event\data([
+			'display_online_list'	=> true,
+			'item'					=> 'user',
+			'item_id'				=> 2,
+		]);
+
+		$this->create_listener()->page_header_after($event);
 	}
 
 	public function test_online_block_is_skipped_when_list_is_not_displayed()
