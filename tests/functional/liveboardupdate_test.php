@@ -1,0 +1,382 @@
+<?php
+/**
+ *
+ * Live Board Update extension for the phpBB Forum Software package.
+ *
+ * @copyright (c) 2026, rxu, https://www.phpbbguru.net
+ * @license GNU General Public License, version 2 (GPL-2.0)
+ *
+ */
+
+namespace rxu\liveboardupdate\tests\functional;
+
+/**
+ * @group functional
+ */
+class liveboardupdate_test extends \phpbb_functional_test_case
+{
+	static protected function setup_extensions()
+	{
+		return ['rxu/liveboardupdate'];
+	}
+
+	protected function ajax_request($path, array $params = [])
+	{
+		self::$client->setServerParameter('HTTP_X_REQUESTED_WITH', 'XMLHttpRequest');
+
+		try
+		{
+			$query = $params ? '?' . http_build_query($params) : '';
+			$crawler = self::request('GET', $path . $query, [], false);
+		}
+		finally
+		{
+			self::$client->setServerParameter('HTTP_X_REQUESTED_WITH', '');
+		}
+
+		return $crawler;
+	}
+
+	protected function get_json_response($expected_status = 200)
+	{
+		$this->assertSame($expected_status, self::$client->getResponse()->getStatus());
+
+		$data = json_decode(self::get_content(), true);
+		$this->assertIsArray($data);
+
+		return $data;
+	}
+
+	protected function assert_live_headers()
+	{
+		$response = self::$client->getResponse();
+		$this->assertStringContainsString('application/json', $response->getHeader('Content-Type'));
+		$this->assertStringContainsString('private', $response->getHeader('Cache-Control'));
+		$this->assertStringContainsString('no-store', $response->getHeader('Cache-Control'));
+		$this->assertSame('nosniff', $response->getHeader('X-Content-Type-Options'));
+	}
+
+	protected function get_live_config($content)
+	{
+		$this->assertSame(1, preg_match('/LIVEBOARDUPDATE_CONFIG\s*=\s*(\{.*?\});/s', $content, $matches));
+		$config = json_decode($matches[1], true);
+		$this->assertIsArray($config);
+		$this->assertArrayHasKey('blocks', $config);
+
+		return $config;
+	}
+
+	protected function blocks_by_name(array $config)
+	{
+		$blocks = [];
+		foreach ($config['blocks'] as $block)
+		{
+			$blocks[$block['name']] = $block;
+		}
+
+		return $blocks;
+	}
+
+	public function test_page_config_for_guest()
+	{
+		$crawler = self::request('GET', 'index.php');
+		$content = self::get_content();
+
+		$this->assertStringContainsString('liveboardupdate.js', $content);
+
+		$config = $this->get_live_config($content);
+		$blocks = $this->blocks_by_name($config);
+
+		$this->assertArrayHasKey('online', $blocks);
+		$this->assertArrayNotHasKey('notifications', $blocks);
+		$this->assertArrayNotHasKey('pm', $blocks);
+
+		$online = $blocks['online'];
+		$this->assertStringContainsString('live/online', $online['url']);
+		$this->assertSame(60, $online['interval']);
+		$this->assertSame([
+			'item'		=> 'forum',
+			'item_id'	=> 0,
+		], $online['params']);
+
+		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
+	}
+
+	public function test_page_config_for_logged_in_user()
+	{
+		$this->login();
+
+		$crawler = self::request('GET', 'index.php');
+		$config = $this->get_live_config(self::get_content());
+		$blocks = $this->blocks_by_name($config);
+
+		$this->assertArrayHasKey('notifications', $blocks);
+		$this->assertArrayHasKey('pm', $blocks);
+		$this->assertArrayHasKey('online', $blocks);
+		$this->assertSame(30, $blocks['notifications']['interval']);
+		$this->assertSame(30, $blocks['pm']['interval']);
+		$this->assertSame(60, $blocks['online']['interval']);
+		$this->assertStringContainsString('live/notifications', $blocks['notifications']['url']);
+		$this->assertStringContainsString('live/pm', $blocks['pm']['url']);
+		$this->assertStringContainsString('live/online', $blocks['online']['url']);
+		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
+		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+	}
+
+	public function test_ajax_endpoint_requires_ajax_header()
+	{
+		self::request('GET', 'app.php/live/notifications', [], false);
+		$data = $this->get_json_response(403);
+
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'notifications',
+			'error'		=> 'ajax_only',
+		], $data);
+		$this->assert_live_headers();
+	}
+
+	public function test_ajax_unknown_block_returns_not_found()
+	{
+		$this->ajax_request('app.php/live/missing_block');
+		$data = $this->get_json_response(404);
+
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'missing_block',
+			'error'		=> 'not_found',
+		], $data);
+		$this->assert_live_headers();
+	}
+
+	public function test_ajax_guest_blocks()
+	{
+		$this->ajax_request('app.php/live/notifications');
+		$data = $this->get_json_response(403);
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'notifications',
+			'error'		=> 'unavailable',
+		], $data);
+		$this->assert_live_headers();
+
+		$this->ajax_request('app.php/live/pm');
+		$data = $this->get_json_response(403);
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'pm',
+			'error'		=> 'unavailable',
+		], $data);
+		$this->assert_live_headers();
+
+		$this->ajax_request('app.php/live/online');
+		$data = $this->get_json_response(200);
+		$this->assert_live_headers();
+		$this->assertSame(['success', 'block', 'data', 'time'], array_keys($data));
+		$this->assertTrue($data['success']);
+		$this->assertSame('online', $data['block']);
+		$this->assertIsArray($data['data']);
+		$this->assertArrayHasKey('total_online', $data['data']);
+		$this->assertArrayHasKey('online_userlist', $data['data']);
+		$this->assertIsString($data['data']['total_online']);
+		$this->assertIsString($data['data']['online_userlist']);
+		$this->assertIsInt($data['time']);
+	}
+
+	public function test_ajax_pm_returns_unread_count()
+	{
+		$this->login();
+
+		$db = self::get_db();
+		$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_unread_privmsg = 3 WHERE user_id = 2');
+
+		try
+		{
+			$this->ajax_request('app.php/live/pm');
+			$data = $this->get_json_response(200);
+			$this->assert_live_headers();
+
+			$this->assertSame(['success', 'block', 'data', 'time'], array_keys($data));
+			$this->assertTrue($data['success']);
+			$this->assertSame('pm', $data['block']);
+			$this->assertSame(['unread_count' => 3], $data['data']);
+			$this->assertIsInt($data['time']);
+		}
+		finally
+		{
+			$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_unread_privmsg = 0 WHERE user_id = 2');
+		}
+	}
+
+	public function test_ajax_online_returns_current_user()
+	{
+		$this->login();
+
+		$this->ajax_request('app.php/live/online');
+		$data = $this->get_json_response(200);
+		$this->assert_live_headers();
+
+		$this->assertTrue($data['success']);
+		$this->assertSame('online', $data['block']);
+		$this->assertStringContainsString('admin', $data['data']['online_userlist']);
+		$this->assertNotEmpty($data['data']['total_online']);
+
+		$this->ajax_request('app.php/live/online', [
+			'item'		=> 'forum',
+			'item_id'	=> 1,
+		]);
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertIsString($data['data']['online_userlist']);
+
+		$this->ajax_request('app.php/live/online', [
+			'item'		=> 'Bad-Item',
+			'item_id'	=> -3,
+		]);
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertIsString($data['data']['total_online']);
+	}
+
+	public function test_ajax_notifications_returns_template_and_mark_all_url()
+	{
+		$this->login();
+
+		$this->ajax_request('app.php/live/notifications');
+		$data = $this->get_json_response(200);
+		$this->assert_live_headers();
+
+		$this->assertSame(['success', 'block', 'data', 'time'], array_keys($data));
+		$this->assertTrue($data['success']);
+		$this->assertSame('notifications', $data['block']);
+		$this->assertIsArray($data['data']);
+		$this->assertArrayHasKey('unread_count', $data['data']);
+		$this->assertArrayHasKey('html', $data['data']);
+		$this->assertArrayHasKey('mark_all_url', $data['data']);
+		$this->assertArrayHasKey('mark_all_label', $data['data']);
+		$this->assertIsInt($data['data']['unread_count']);
+		$this->assertIsString($data['data']['html']);
+		$this->assertStringContainsString('ucp.php?i=ucp_notifications&mode=notification_list&mark=all&token=', $data['data']['mark_all_url']);
+		$this->assertNotEmpty($data['data']['mark_all_label']);
+	}
+
+	public function test_ajax_notifications_rebuilds_mark_read_redirect()
+	{
+		$this->login();
+
+		$db = self::get_db();
+		$type_name = 'notification.type.disapprove_post';
+		$inserted_type = false;
+
+		$sql = 'SELECT notification_type_id
+			FROM ' . NOTIFICATION_TYPES_TABLE . "
+			WHERE notification_type_name = '" . $db->sql_escape($type_name) . "'";
+		$result = $db->sql_query($sql);
+		$type_id = (int) $db->sql_fetchfield('notification_type_id');
+		$db->sql_freeresult($result);
+
+		if (!$type_id)
+		{
+			$sql = 'INSERT INTO ' . NOTIFICATION_TYPES_TABLE . ' ' . $db->sql_build_array('INSERT', [
+				'notification_type_name'	=> $type_name,
+				'notification_type_enabled'	=> 1,
+			]);
+			$db->sql_query($sql);
+			$type_id = (int) $db->sql_nextid();
+			$inserted_type = true;
+		}
+
+		$notification_data = serialize([
+			'poster_id'			=> 2,
+			'post_username'		=> 'admin',
+			'topic_title'		=> 'Redirect test topic',
+			'post_subject'		=> 'Redirect test subject',
+			'forum_id'			=> 2,
+			'disapprove_reason'	=> 'Test reason',
+			'responders'		=> [],
+		]);
+
+		$sql = 'INSERT INTO ' . NOTIFICATIONS_TABLE . ' ' . $db->sql_build_array('INSERT', [
+			'notification_type_id'	=> $type_id,
+			'item_id'				=> 1,
+			'item_parent_id'		=> 1,
+			'user_id'				=> 2,
+			'notification_read'		=> 0,
+			'notification_time'		=> time(),
+			'notification_data'		=> $notification_data,
+		]);
+		$db->sql_query($sql);
+		$notification_id = (int) $db->sql_nextid();
+
+		try
+		{
+			$this->ajax_request('app.php/live/notifications', [
+				'page'	=> '/viewtopic.php?f=2&t=3',
+			]);
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertStringContainsString(
+				'redirect=' . urlencode('viewtopic.php?f=2&t=3'),
+				$data['data']['html']
+			);
+			$this->assertSame(1, preg_match(
+				'/mark_notification=' . $notification_id . '[^"\']*redirect=viewtopic\.php%3Ff%3D2%26t%3D3/',
+				$data['data']['html']
+			));
+
+			foreach (['http://evil.example/viewtopic.php', '/../secret', '//evil.example/viewtopic.php'] as $page)
+			{
+				$this->ajax_request('app.php/live/notifications', [
+					'page'	=> $page,
+				]);
+				$data = $this->get_json_response(200);
+				$this->assertTrue($data['success']);
+				$this->assertSame(1, preg_match(
+					'/mark_notification=' . $notification_id . '[^"\']*redirect=index\.php/',
+					$data['data']['html']
+				), $page);
+			}
+		}
+		finally
+		{
+			$db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE notification_id = ' . (int) $notification_id);
+
+			if ($inserted_type)
+			{
+				$db->sql_query('DELETE FROM ' . NOTIFICATION_TYPES_TABLE . ' WHERE notification_type_id = ' . (int) $type_id);
+			}
+		}
+	}
+
+	public function test_disabled_block_is_omitted_and_unavailable()
+	{
+		$db = self::get_db();
+		$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '0' WHERE config_name = 'liveboardupdate_pm_enabled'");
+		$this->purge_cache();
+
+		try
+		{
+			$this->login();
+
+			self::request('GET', 'index.php');
+			$config = $this->get_live_config(self::get_content());
+			$blocks = $this->blocks_by_name($config);
+			$this->assertArrayNotHasKey('pm', $blocks);
+			$this->assertArrayHasKey('notifications', $blocks);
+			$this->assertArrayHasKey('online', $blocks);
+
+			$this->ajax_request('app.php/live/pm');
+			$data = $this->get_json_response(403);
+			$this->assertSame([
+				'success'	=> false,
+				'block'		=> 'pm',
+				'error'		=> 'unavailable',
+			], $data);
+		}
+		finally
+		{
+			$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '1' WHERE config_name = 'liveboardupdate_pm_enabled'");
+			$this->purge_cache();
+		}
+	}
+}
