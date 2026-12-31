@@ -135,17 +135,34 @@ class online_block_test extends \phpbb_test_case
 		$this->assertStringContainsString('ONLINE_USERS_TOTAL', $data['total_online']);
 		$this->assertStringContainsString('No online users', $data['online_userlist']);
 		$this->assertStringContainsString('Registered users', $data['online_userlist']);
+		$this->assertStringNotContainsString('session_forum_id =', $this->queries[0]);
 		$this->assertStringNotContainsString('session_topic_id', $this->queries[0]);
 	}
 
-	public function test_get_data_with_item_filter()
+	public function test_get_data_ignores_client_item_filter()
 	{
 		$block = $this->get_block();
-		$data = $block->get_data(['item' => 'topic', 'item_id' => 5]);
 
-		$this->assertStringContainsString('session_topic_id = 5', $this->queries[0]);
-		$this->assertStringContainsString('Browsing topic', $data['online_userlist']);
-		$this->assertStringContainsString('No online users', $data['online_userlist']);
+		$filters = [
+			['item' => 'user', 'item_id' => 2],
+			['item' => 'forum', 'item_id' => 5],
+			['item' => 'topic', 'item_id' => 5],
+			['item' => 'missing_column', 'item_id' => 5],
+		];
+
+		foreach ($filters as $filter)
+		{
+			$data = $block->get_data($filter);
+			$sql = end($this->queries);
+
+			$this->assertStringNotContainsString('session_user_id = 2', $sql);
+			$this->assertStringNotContainsString('session_forum_id =', $sql);
+			$this->assertStringNotContainsString('session_topic_id', $sql);
+			$this->assertStringNotContainsString('session_missing_column_id', $sql);
+			$this->assertStringContainsString('ONLINE_USERS_TOTAL', $data['total_online']);
+			$this->assertStringNotContainsString('Browsing topic', $data['online_userlist']);
+			$this->assertStringContainsString('No online users', $data['online_userlist']);
+		}
 	}
 
 	public function test_get_data_hides_userlist_without_viewonline_permission()

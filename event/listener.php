@@ -95,14 +95,6 @@ class listener implements EventSubscriberInterface
 				'interval'	=> $this->settings->get_interval($name),
 			];
 
-			if ($name === 'online')
-			{
-				$block_config['params'] = [
-					'item'		=> isset($event['item']) ? $event['item'] : 'forum',
-					'item_id'	=> isset($event['item_id']) ? max(0, (int) $event['item_id']) : 0,
-				];
-			}
-
 			$client_blocks[] = $block_config;
 		}
 

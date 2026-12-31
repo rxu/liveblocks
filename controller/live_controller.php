@@ -85,8 +85,6 @@ class live_controller
 
 		$params = [
 			'redirect'	=> $this->get_local_redirect($this->request->variable('page', '')),
-			'item'		=> $this->get_item($this->request->variable('item', 'forum')),
-			'item_id'	=> max(0, (int) $this->request->variable('item_id', 0)),
 		];
 
 		// Keep the session alive. Core skips updating session_page for AJAX requests.
@@ -114,24 +112,6 @@ class live_controller
 		$response->headers->set('X-Content-Type-Options', 'nosniff');
 
 		return $response;
-	}
-
-	/**
-	 * Validate the item name used for online list filtering.
-	 *
-	 * @param string $item Item name
-	 * @return string
-	 */
-	protected function get_item($item)
-	{
-		$item = (string) $item;
-
-		if (!preg_match('/^[a-z][a-z0-9_]{0,31}$/', $item))
-		{
-			return 'forum';
-		}
-
-		return $item;
 	}
 
 	/**

@@ -62,11 +62,6 @@ class live_controller_test extends \phpbb_test_case
 			{
 				return $this->get_local_redirect($page);
 			}
-
-			public function get_item_for_test($item)
-			{
-				return $this->get_item($item);
-			}
 		};
 	}
 
@@ -199,14 +194,14 @@ class live_controller_test extends \phpbb_test_case
 		], json_decode($response->getContent(), true));
 	}
 
-	public function test_live_returns_block_data_and_normalizes_params()
+	public function test_live_returns_block_data_and_ignores_client_item_filter()
 	{
 		$this->set_board_url('http', 'example.test', 80, '/phpBB');
 
 		$request = $this->create_request(true, [
 			'page'		=> '/phpBB/viewtopic.php?f=2&amp;t=3',
-			'item'		=> 'topic',
-			'item_id'	=> '7',
+			'item'		=> 'user',
+			'item_id'	=> '2',
 		]);
 		$block_data = ['online_userlist' => 'users', 'total_online' => 'total'];
 		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
@@ -223,8 +218,6 @@ class live_controller_test extends \phpbb_test_case
 			->method('get_data')
 			->with([
 				'redirect'	=> 'viewtopic.php?f=2&t=3',
-				'item'		=> 'topic',
-				'item_id'	=> 7,
 			])
 			->willReturn($block_data);
 		$this->user->expects($this->once())
@@ -269,8 +262,6 @@ class live_controller_test extends \phpbb_test_case
 			->method('get_data')
 			->with([
 				'redirect'	=> '',
-				'item'		=> 'forum',
-				'item_id'	=> 0,
 			])
 			->willReturn(['unread_count' => 0]);
 		$this->user->expects($this->once())
@@ -282,40 +273,6 @@ class live_controller_test extends \phpbb_test_case
 		$this->assertSame(200, $response->getStatusCode());
 		$content = json_decode($response->getContent(), true);
 		$this->assertSame(['unread_count' => 0], $content['data']);
-	}
-
-	public function get_item_data()
-	{
-		return [
-			['forum', 'forum'],
-			['topic', 'topic'],
-			['u0', 'u0'],
-			['a', 'a'],
-			[str_repeat('a', 32), str_repeat('a', 32)],
-			['', 'forum'],
-			['Forum', 'forum'],
-			['1forum', 'forum'],
-			['_forum', 'forum'],
-			['forum-list', 'forum'],
-			['forum name', 'forum'],
-			[str_repeat('a', 33), 'forum'],
-			['forum!', 'forum'],
-			["forum' OR 1=1 --", 'forum'],
-			['forum; DROP TABLE users', 'forum'],
-			["topic\x00", 'forum'],
-			[null, 'forum'],
-			[0, 'forum'],
-		];
-	}
-
-	/**
-	 * @dataProvider get_item_data
-	 */
-	public function test_get_item($item, $expected)
-	{
-		$controller = $this->create_controller($this->create_request(true));
-
-		$this->assertSame($expected, $controller->get_item_for_test($item));
 	}
 
 	public function get_local_redirect_data()

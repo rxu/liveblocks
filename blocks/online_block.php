@@ -59,10 +59,11 @@ class online_block implements live_block_interface
 	 */
 	public function get_data(array $params)
 	{
-		$item = isset($params['item']) ? $params['item'] : 'forum';
-		$item_id = isset($params['item_id']) ? (int) $params['item_id'] : 0;
-
-		$online_users = obtain_users_online($item_id, $item);
+		// Always serve the global online list. An item/item_id filter supplied
+		// by the request is never trusted, as obtain_users_online() uses it in
+		// SQL and would allow probing hidden users, restricted forums or
+		// invalid session columns.
+		$online_users = obtain_users_online(0, 'forum');
 
 		// Match core page_header(): the user list is only exposed together with
 		// the "Who is online" link when the user may view online users.
@@ -73,7 +74,7 @@ class online_block implements live_block_interface
 			$online_users['online_users'] = [];
 		}
 
-		$online_strings = obtain_users_online_string($online_users, $item_id, $item);
+		$online_strings = obtain_users_online_string($online_users, 0, 'forum');
 
 		return [
 			'total_online'		=> $online_strings['l_online_users'],

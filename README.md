@@ -111,8 +111,7 @@ served for the current user (permissions, board configuration). `get_data()`
 receives normalized parameters:
 
 - `redirect` — validated local path of the current page (for "mark read"
-  links);
-- `item`, `item_id` — online list context.
+  links).
 
 If the block needs its own request parameters, inject the `@request` service and
 read them directly.

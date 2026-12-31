@@ -77,6 +77,13 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		return $blocks;
 	}
 
+	protected function normalize_online_data(array $data)
+	{
+		$data['online_userlist'] = preg_replace('#(?:\.\./)+#', '', $data['online_userlist']);
+
+		return $data;
+	}
+
 	protected function insert_disapprove_notification($topic_title)
 	{
 		$db = self::get_db();
@@ -153,10 +160,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$online = $blocks['online'];
 		$this->assertStringContainsString('live/online', $online['url']);
 		$this->assertSame(60, $online['interval']);
-		$this->assertSame([
-			'item'		=> 'forum',
-			'item_id'	=> 0,
-		], $online['params']);
+		$this->assertArrayNotHasKey('params', $online);
 
 		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
 		$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
@@ -283,22 +287,26 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString('admin', $data['data']['online_userlist']);
 		$this->assertStringContainsString('mode=viewprofile', $data['data']['online_userlist']);
 		$this->assertNotEmpty($data['data']['total_online']);
+		$baseline = $data['data'];
 
-		$this->ajax_request('app.php/live/online', [
-			'item'		=> 'forum',
-			'item_id'	=> 1,
-		]);
-		$data = $this->get_json_response(200);
-		$this->assertTrue($data['success']);
-		$this->assertIsString($data['data']['online_userlist']);
+		// A forged item/item_id filter must not change the global online list.
+		$forged_requests = [
+			['item' => 'user', 'item_id' => 2],
+			['item' => 'forum', 'item_id' => 1],
+			['item' => 'topic', 'item_id' => 1],
+			['item' => 'Bad-Item', 'item_id' => -3],
+		];
 
-		$this->ajax_request('app.php/live/online', [
-			'item'		=> 'Bad-Item',
-			'item_id'	=> -3,
-		]);
-		$data = $this->get_json_response(200);
-		$this->assertTrue($data['success']);
-		$this->assertIsString($data['data']['total_online']);
+		foreach ($forged_requests as $params)
+		{
+			$this->ajax_request('app.php/live/online', $params);
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertSame(
+				$this->normalize_online_data($baseline),
+				$this->normalize_online_data($data['data'])
+			);
+		}
 	}
 
 	public function test_ajax_notifications_returns_template_and_mark_all_url()
@@ -436,6 +444,21 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$data = $this->get_json_response(200);
 		$this->assertTrue($data['success']);
 		$this->assertStringContainsString('securityviewer', $data['data']['online_userlist']);
+		$this->assertStringNotContainsString('hiddenuser', $data['data']['online_userlist']);
+		$baseline = $data['data'];
+
+		// Forging item=user with the hidden user's id must not reveal whether
+		// that hidden user is online (neither via the userlist nor the total).
+		$this->ajax_request('app.php/live/online', [
+			'item'		=> 'user',
+			'item_id'	=> $hidden_user_id,
+		]);
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertSame(
+			$this->normalize_online_data($baseline),
+			$this->normalize_online_data($data['data'])
+		);
 		$this->assertStringNotContainsString('hiddenuser', $data['data']['online_userlist']);
 
 		// An administrator with u_viewonline can see hidden users as in core.
