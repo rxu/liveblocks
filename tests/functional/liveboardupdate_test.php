@@ -77,6 +77,65 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		return $blocks;
 	}
 
+	protected function insert_disapprove_notification($topic_title)
+	{
+		$db = self::get_db();
+		$type_name = 'notification.type.disapprove_post';
+		$inserted_type = false;
+
+		$sql = 'SELECT notification_type_id
+			FROM ' . NOTIFICATION_TYPES_TABLE . "
+			WHERE notification_type_name = '" . $db->sql_escape($type_name) . "'";
+		$result = $db->sql_query($sql);
+		$type_id = (int) $db->sql_fetchfield('notification_type_id');
+		$db->sql_freeresult($result);
+
+		if (!$type_id)
+		{
+			$sql = 'INSERT INTO ' . NOTIFICATION_TYPES_TABLE . ' ' . $db->sql_build_array('INSERT', [
+				'notification_type_name'	=> $type_name,
+				'notification_type_enabled'	=> 1,
+			]);
+			$db->sql_query($sql);
+			$type_id = (int) $db->sql_nextid();
+			$inserted_type = true;
+		}
+
+		$notification_data = serialize([
+			'poster_id'			=> 2,
+			'post_username'		=> 'admin',
+			'topic_title'		=> $topic_title,
+			'post_subject'		=> 'Notification subject',
+			'forum_id'			=> 2,
+			'disapprove_reason'	=> 'Test reason',
+			'responders'		=> [],
+		]);
+
+		$sql = 'INSERT INTO ' . NOTIFICATIONS_TABLE . ' ' . $db->sql_build_array('INSERT', [
+			'notification_type_id'	=> $type_id,
+			'item_id'				=> 1,
+			'item_parent_id'		=> 1,
+			'user_id'				=> 2,
+			'notification_read'		=> 0,
+			'notification_time'		=> time(),
+			'notification_data'		=> $notification_data,
+		]);
+		$db->sql_query($sql);
+
+		return [(int) $db->sql_nextid(), $type_id, $inserted_type];
+	}
+
+	protected function delete_disapprove_notification($notification_id, $type_id, $inserted_type)
+	{
+		$db = self::get_db();
+		$db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE notification_id = ' . (int) $notification_id);
+
+		if ($inserted_type)
+		{
+			$db->sql_query('DELETE FROM ' . NOTIFICATION_TYPES_TABLE . ' WHERE notification_type_id = ' . (int) $type_id);
+		}
+	}
+
 	public function test_page_config_for_guest()
 	{
 		$crawler = self::request('GET', 'index.php');
@@ -264,49 +323,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 	{
 		$this->login();
 
-		$db = self::get_db();
-		$type_name = 'notification.type.disapprove_post';
-		$inserted_type = false;
-
-		$sql = 'SELECT notification_type_id
-			FROM ' . NOTIFICATION_TYPES_TABLE . "
-			WHERE notification_type_name = '" . $db->sql_escape($type_name) . "'";
-		$result = $db->sql_query($sql);
-		$type_id = (int) $db->sql_fetchfield('notification_type_id');
-		$db->sql_freeresult($result);
-
-		if (!$type_id)
-		{
-			$sql = 'INSERT INTO ' . NOTIFICATION_TYPES_TABLE . ' ' . $db->sql_build_array('INSERT', [
-				'notification_type_name'	=> $type_name,
-				'notification_type_enabled'	=> 1,
-			]);
-			$db->sql_query($sql);
-			$type_id = (int) $db->sql_nextid();
-			$inserted_type = true;
-		}
-
-		$notification_data = serialize([
-			'poster_id'			=> 2,
-			'post_username'		=> 'admin',
-			'topic_title'		=> 'Redirect test topic',
-			'post_subject'		=> 'Redirect test subject',
-			'forum_id'			=> 2,
-			'disapprove_reason'	=> 'Test reason',
-			'responders'		=> [],
-		]);
-
-		$sql = 'INSERT INTO ' . NOTIFICATIONS_TABLE . ' ' . $db->sql_build_array('INSERT', [
-			'notification_type_id'	=> $type_id,
-			'item_id'				=> 1,
-			'item_parent_id'		=> 1,
-			'user_id'				=> 2,
-			'notification_read'		=> 0,
-			'notification_time'		=> time(),
-			'notification_data'		=> $notification_data,
-		]);
-		$db->sql_query($sql);
-		$notification_id = (int) $db->sql_nextid();
+		list($notification_id, $type_id, $inserted_type) = $this->insert_disapprove_notification('Redirect test topic');
 
 		try
 		{
@@ -324,7 +341,16 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 				$data['data']['html']
 			));
 
-			foreach (['http://evil.example/viewtopic.php', '/../secret', '//evil.example/viewtopic.php'] as $page)
+			$unsafe_pages = [
+				'http://evil.example/viewtopic.php',
+				'//evil.example/viewtopic.php',
+				'/../secret',
+				'/%2e%2e/secret',
+				'/..%5csecret',
+				'/viewtopic.php%0d%0aX-Test: injected',
+			];
+
+			foreach ($unsafe_pages as $page)
 			{
 				$this->ajax_request('app.php/live/notifications', [
 					'page'	=> $page,
@@ -339,13 +365,81 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		}
 		finally
 		{
-			$db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE notification_id = ' . (int) $notification_id);
-
-			if ($inserted_type)
-			{
-				$db->sql_query('DELETE FROM ' . NOTIFICATION_TYPES_TABLE . ' WHERE notification_type_id = ' . (int) $type_id);
-			}
+			$this->delete_disapprove_notification($notification_id, $type_id, $inserted_type);
 		}
+	}
+
+	public function test_ajax_blocks_do_not_leak_other_users_data()
+	{
+		$db = self::get_db();
+		$this->create_user('securityuser');
+
+		list($notification_id, $type_id, $inserted_type) = $this->insert_disapprove_notification('Private admin notification');
+		$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_unread_privmsg = 3 WHERE user_id = 2');
+
+		try
+		{
+			$this->login('securityuser');
+
+			$this->ajax_request('app.php/live/pm');
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertSame(['unread_count' => 0], $data['data']);
+
+			$this->ajax_request('app.php/live/notifications');
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertStringNotContainsString('Private admin notification', $data['data']['html']);
+			$this->assertStringNotContainsString('mark_notification=' . $notification_id, $data['data']['html']);
+		}
+		finally
+		{
+			$this->delete_disapprove_notification($notification_id, $type_id, $inserted_type);
+			$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_unread_privmsg = 0 WHERE user_id = 2');
+		}
+	}
+
+	public function test_ajax_online_respects_hidden_user_visibility()
+	{
+		$db = self::get_db();
+		$hidden_user_id = (int) $this->create_user('hiddenuser');
+		$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_allow_viewonline = 0 WHERE user_id = ' . $hidden_user_id);
+		$this->purge_cache();
+
+		self::$client->restart();
+		$this->login('hiddenuser');
+
+		$sql = 'SELECT session_viewonline
+			FROM ' . SESSIONS_TABLE . '
+			WHERE session_user_id = ' . $hidden_user_id . '
+			ORDER BY session_time DESC';
+		$result = $db->sql_query_limit($sql, 1);
+		$viewonline = (int) $db->sql_fetchfield('session_viewonline');
+		$db->sql_freeresult($result);
+		$this->assertSame(0, $viewonline);
+
+		// Guests must not see a hidden user in the online list.
+		self::$client->restart();
+		$this->ajax_request('app.php/live/online');
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertStringNotContainsString('hiddenuser', $data['data']['online_userlist']);
+
+		// A regular user without u_viewonline must not see a hidden user either.
+		$this->create_user('securityviewer');
+		$this->login('securityviewer');
+		$this->ajax_request('app.php/live/online');
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertStringNotContainsString('hiddenuser', $data['data']['online_userlist']);
+
+		// An administrator with u_viewonline can see hidden users as in core.
+		self::$client->restart();
+		$this->login();
+		$this->ajax_request('app.php/live/online');
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+		$this->assertStringContainsString('hiddenuser', $data['data']['online_userlist']);
 	}
 
 	public function test_disabled_block_is_omitted_and_unavailable()

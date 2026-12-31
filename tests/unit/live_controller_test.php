@@ -300,6 +300,9 @@ class live_controller_test extends \phpbb_test_case
 			['forum name', 'forum'],
 			[str_repeat('a', 33), 'forum'],
 			['forum!', 'forum'],
+			["forum' OR 1=1 --", 'forum'],
+			['forum; DROP TABLE users', 'forum'],
+			["topic\x00", 'forum'],
 			[null, 'forum'],
 			[0, 'forum'],
 		];
@@ -349,6 +352,10 @@ class live_controller_test extends \phpbb_test_case
 			['/foo' . "\n" . 'bar', ''],
 			['/foo' . "\r" . 'bar', ''],
 			['/foo' . "\t" . 'bar', ''],
+			['/foo%00bar', ''],
+			['/foo%0abar', ''],
+			['/foo%0d%0abar', ''],
+			['/foo%7fbar', ''],
 			['/index.php', 'index.php'],
 			['/subdir/file.php?x=1', 'subdir/file.php?x=1'],
 		];

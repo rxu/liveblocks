@@ -183,7 +183,7 @@ class live_controller
 
 		$path = rawurldecode($parts['path']);
 
-		if (strpos($path, "\0") !== false || strpos($path, '//') !== false || strpos($path, '\\') !== false || preg_match('#(^|/)\.\.(/|$)#', $path))
+		if (preg_match('/[\x00-\x1F\x7F]/', $path) || strpos($path, '//') !== false || strpos($path, '\\') !== false || preg_match('#(^|/)\.\.(/|$)#', $path))
 		{
 			return '';
 		}
