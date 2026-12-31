@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\core;
+namespace rxu\liveblocks\core;
 
 class settings
 {
@@ -100,6 +100,6 @@ class settings
 	 */
 	public function get_config_key($block_name, $setting)
 	{
-		return 'liveboardupdate_' . $block_name . '_' . $setting;
+		return 'liveblocks_' . $block_name . '_' . $setting;
 	}
 }

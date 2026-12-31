@@ -1,4 +1,4 @@
-# Live Board Update
+# Live Blocks
 
 Russian version: [README.ru.md](README.ru.md)
 
@@ -20,10 +20,10 @@ visible again, they resume. Failed requests use exponential backoff.
 
 ## Installation
 
-1. Copy the extension to `ext/rxu/liveboardupdate`.
+1. Copy the extension to `ext/rxu/liveblocks`.
 2. Enable it in "Administration Control Panel → Customise → Manage extensions".
 3. Configure the blocks in "Administration Control Panel → Extensions → Live
-   board update".
+   blocks".
 
 ## ACP
 
@@ -35,8 +35,8 @@ you can configure:
 
 Settings are stored in the config under the following keys:
 
-- `liveboardupdate_<block>_enabled`
-- `liveboardupdate_<block>_interval`
+- `liveblocks_<block>_enabled`
+- `liveblocks_<block>_interval`
 
 Values for bundled blocks are created by the migration. For custom blocks,
 missing keys mean "enabled" and a 60 second interval; saving settings in the ACP
@@ -73,13 +73,13 @@ A block consists of a PHP service and a client-side handler.
 ### 1. Block PHP service
 
 Create a class implementing
-`rxu\liveboardupdate\blocks\live_block_interface`:
+`rxu\liveblocks\blocks\live_block_interface`:
 
 ```php
 <?php
 namespace vendor\myext\blocks;
 
-use rxu\liveboardupdate\blocks\live_block_interface;
+use rxu\liveblocks\blocks\live_block_interface;
 
 class example_block implements live_block_interface
 {
@@ -125,7 +125,7 @@ services:
         arguments:
             - '@config'
         tags:
-            - { name: rxu.liveboardupdate.live_block }
+            - { name: rxu.liveblocks.live_block }
 ```
 
 After that the block appears in the registry, the generic `/live/{block}` route
@@ -140,17 +140,17 @@ Include the extension JS, for example via the
 {% INCLUDEJS '@vendor_myext/example_block.js' %}
 ```
 
-and register the handler in the `rxu.liveboardupdate` namespace:
+and register the handler in the `rxu.liveblocks` namespace:
 
 ```js
 (function($, window) {
     'use strict';
 
-    if (!window.rxu || !window.rxu.liveboardupdate || typeof window.rxu.liveboardupdate.registerBlock !== 'function') {
+    if (!window.rxu || !window.rxu.liveblocks || typeof window.rxu.liveblocks.registerBlock !== 'function') {
         return;
     }
 
-    window.rxu.liveboardupdate.registerBlock('example', {
+    window.rxu.liveblocks.registerBlock('example', {
         isActive: function(blockConfig) {
             return $('[data-example-target]').length > 0;
         },
@@ -178,7 +178,7 @@ handlers (`notifications`, `pm`, `online`) use the same mechanism.
 ## Notes
 
 - The online block wraps the original `TOTAL_USERS_ONLINE` and
-  `LOGGED_IN_USER_LIST` values in `span[data-liveboardupdate]` elements and
+  `LOGGED_IN_USER_LIST` values in `span[data-liveblocks]` elements and
   updates only their contents, leaving `RECORD_USERS`, `LEGEND` and content
   injected by other extensions untouched. On pages where core scopes the
   online list to a forum (`viewforum.php`, `viewtopic.php`), the client

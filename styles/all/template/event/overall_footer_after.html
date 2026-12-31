@@ -1,6 +1,6 @@
-{% if not S_IS_BOT and S_LIVEBOARDUPDATE %}
+{% if not S_IS_BOT and S_LIVEBLOCKS %}
 <script>
-var LIVEBOARDUPDATE_CONFIG = {{ LIVEBOARDUPDATE_CONFIG }};
+var LIVEBLOCKS_CONFIG = {{ LIVEBLOCKS_CONFIG }};
 </script>
-{% INCLUDEJS '@rxu_liveboardupdate/liveboardupdate.js' %}
+{% INCLUDEJS '@rxu_liveblocks/liveblocks.js' %}
 {% endif %}

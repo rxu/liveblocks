@@ -1,20 +1,20 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class block_registry_test extends \phpbb_test_case
 {
 	protected function create_block($name)
 	{
-		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 		$block->method('get_name')
 			->willReturn($name);
 
@@ -28,7 +28,7 @@ class block_registry_test extends \phpbb_test_case
 
 		foreach ($blocks as $index => $block)
 		{
-			$service_id = 'rxu.liveboardupdate.block.test' . $index;
+			$service_id = 'rxu.liveblocks.block.test' . $index;
 			$services[$service_id] = $block;
 		}
 
@@ -45,7 +45,7 @@ class block_registry_test extends \phpbb_test_case
 			$collection->add($service_id);
 		}
 
-		return new \rxu\liveboardupdate\core\block_registry($collection);
+		return new \rxu\liveblocks\core\block_registry($collection);
 	}
 
 	public function test_get_blocks_indexes_by_name()
@@ -90,13 +90,13 @@ class block_registry_test extends \phpbb_test_case
 
 		$container->expects($this->once())
 			->method('get')
-			->with('rxu.liveboardupdate.block.test0')
+			->with('rxu.liveblocks.block.test0')
 			->willReturn($block);
 
 		$collection = new \phpbb\di\service_collection($container);
-		$collection->add('rxu.liveboardupdate.block.test0');
+		$collection->add('rxu.liveblocks.block.test0');
 
-		$registry = new \rxu\liveboardupdate\core\block_registry($collection);
+		$registry = new \rxu\liveblocks\core\block_registry($collection);
 
 		$this->assertSame(['pm' => $block], $registry->get_blocks());
 		$this->assertSame($block, $registry->get_block('pm'));

@@ -1,17 +1,17 @@
-rxu_liveboardupdate_live_notifications:
+rxu_liveblocks_live_notifications:
     path: /live/notifications
-    defaults: { _controller: rxu.liveboardupdate.live_controller:live, block: notifications }
+    defaults: { _controller: rxu.liveblocks.live_controller:live, block: notifications }
 
-rxu_liveboardupdate_live_pm:
+rxu_liveblocks_live_pm:
     path: /live/pm
-    defaults: { _controller: rxu.liveboardupdate.live_controller:live, block: pm }
+    defaults: { _controller: rxu.liveblocks.live_controller:live, block: pm }
 
-rxu_liveboardupdate_live_online:
+rxu_liveblocks_live_online:
     path: /live/online
-    defaults: { _controller: rxu.liveboardupdate.live_controller:live, block: online }
+    defaults: { _controller: rxu.liveblocks.live_controller:live, block: online }
 
-rxu_liveboardupdate_live:
+rxu_liveblocks_live:
     path: /live/{block}
-    defaults: { _controller: rxu.liveboardupdate.live_controller:live }
+    defaults: { _controller: rxu.liveblocks.live_controller:live }
     requirements:
         block: '[a-z0-9_]+'

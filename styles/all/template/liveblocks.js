@@ -4,9 +4,9 @@
 	'use strict';
 
 	var root = window.rxu = window.rxu || {};
-	var lbu = root.liveboardupdate = root.liveboardupdate || {};
+	var lbu = root.liveblocks = root.liveblocks || {};
 	var handlers = lbu.liveBlocks = lbu.liveBlocks || {};
-	var config = window.LIVEBOARDUPDATE_CONFIG;
+	var config = window.LIVEBLOCKS_CONFIG;
 	var blockConfigs = {};
 	var instances = {};
 	var attempted = {};
@@ -299,7 +299,7 @@
 
 	lbu.registerBlock('online', {
 		isActive: function() {
-			return $('[data-liveboardupdate="total_online"], [data-liveboardupdate="online_userlist"]').length > 0;
+			return $('[data-liveblocks="total_online"], [data-liveblocks="online_userlist"]').length > 0;
 		},
 		handle: function(data) {
 			if (!data) {
@@ -307,11 +307,11 @@
 			}
 
 			if (typeof data.total_online === 'string') {
-				$('[data-liveboardupdate="total_online"]').html(data.total_online);
+				$('[data-liveblocks="total_online"]').html(data.total_online);
 			}
 
 			if (typeof data.online_userlist === 'string') {
-				$('[data-liveboardupdate="online_userlist"]').html(data.online_userlist);
+				$('[data-liveblocks="online_userlist"]').html(data.online_userlist);
 			}
 		}
 	});

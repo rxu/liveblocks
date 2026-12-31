@@ -1,16 +1,16 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\core;
+namespace rxu\liveblocks\core;
 
-use rxu\liveboardupdate\blocks\live_block_interface;
+use rxu\liveblocks\blocks\live_block_interface;
 
 class block_registry
 {

@@ -1,7 +1,7 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
@@ -22,7 +22,7 @@ if (empty($lang) || !is_array($lang))
 }
 
 $lang = array_merge($lang, [
-	'LIVEBOARDUPDATE_BLOCK_NOTIFICATIONS'	=> 'Уведомления',
-	'LIVEBOARDUPDATE_BLOCK_PM'				=> 'Личные сообщения',
-	'LIVEBOARDUPDATE_BLOCK_ONLINE'			=> 'Пользователи онлайн',
+	'LIVEBLOCKS_BLOCK_NOTIFICATIONS'	=> 'Уведомления',
+	'LIVEBLOCKS_BLOCK_PM'				=> 'Личные сообщения',
+	'LIVEBLOCKS_BLOCK_ONLINE'			=> 'Пользователи онлайн',
 ]);

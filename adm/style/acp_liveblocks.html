@@ -2,9 +2,9 @@
 
 <a id="maincontent"></a>
 
-<h1>{{ lang('ACP_LIVEBOARDUPDATE_SETTINGS') }}</h1>
+<h1>{{ lang('ACP_LIVEBLOCKS_SETTINGS') }}</h1>
 
-<p>{{ lang('ACP_LIVEBOARDUPDATE_EXPLAIN') }}</p>
+<p>{{ lang('ACP_LIVEBLOCKS_EXPLAIN') }}</p>
 
 {% if S_ERROR %}
 	<div class="errorbox">
@@ -13,7 +13,7 @@
 	</div>
 {% endif %}
 
-<form id="acp_liveboardupdate" method="post" action="{{ U_ACTION }}">
+<form id="acp_liveblocks" method="post" action="{{ U_ACTION }}">
 
 	{% for options in loops.options %}
 		{% if options.S_LEGEND %}

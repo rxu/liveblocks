@@ -1,4 +1,4 @@
-# Live Board Update
+# Live Blocks
 
 English version: [README.md](README.md)
 
@@ -21,9 +21,9 @@ English version: [README.md](README.md)
 
 ## Установка
 
-1. Скопируйте расширение в `ext/rxu/liveboardupdate`.
+1. Скопируйте расширение в `ext/rxu/liveblocks`.
 2. Включите его в «Администрирование → Настройка → Управление расширениями».
-3. Настройте блоки в «Администрирование → Расширения → Live board update».
+3. Настройте блоки в «Администрирование → Расширения → Live blocks».
 
 ## ACP
 
@@ -35,8 +35,8 @@ English version: [README.md](README.md)
 
 Настройки хранятся в конфиге под ключами:
 
-- `liveboardupdate_<block>_enabled`
-- `liveboardupdate_<block>_interval`
+- `liveblocks_<block>_enabled`
+- `liveblocks_<block>_interval`
 
 Для встроенных блоков значения создаются миграцией. Для пользовательских
 блоков отсутствующие ключи означают «включён» и интервал 60 секунд; при
@@ -73,13 +73,13 @@ XMLHttpRequest`) и возвращают JSON-конверт:
 ### 1. PHP-сервис блока
 
 Создайте класс, реализующий
-`rxu\liveboardupdate\blocks\live_block_interface`:
+`rxu\liveblocks\blocks\live_block_interface`:
 
 ```php
 <?php
 namespace vendor\myext\blocks;
 
-use rxu\liveboardupdate\blocks\live_block_interface;
+use rxu\liveblocks\blocks\live_block_interface;
 
 class example_block implements live_block_interface
 {
@@ -125,7 +125,7 @@ services:
         arguments:
             - '@config'
         tags:
-            - { name: rxu.liveboardupdate.live_block }
+            - { name: rxu.liveblocks.live_block }
 ```
 
 После этого блок появится в реестре, общем маршруте `/live/{block}` и в
@@ -141,17 +141,17 @@ services:
 ```
 
 и зарегистрируйте обработчик в пространстве имён
-`rxu.liveboardupdate`:
+`rxu.liveblocks`:
 
 ```js
 (function($, window) {
     'use strict';
 
-    if (!window.rxu || !window.rxu.liveboardupdate || typeof window.rxu.liveboardupdate.registerBlock !== 'function') {
+    if (!window.rxu || !window.rxu.liveblocks || typeof window.rxu.liveblocks.registerBlock !== 'function') {
         return;
     }
 
-    window.rxu.liveboardupdate.registerBlock('example', {
+    window.rxu.liveblocks.registerBlock('example', {
         isActive: function(blockConfig) {
             return $('[data-example-target]').length > 0;
         },
@@ -179,7 +179,7 @@ services:
 ## Примечания
 
 - Онлайн-блок оборачивает исходные значения `TOTAL_USERS_ONLINE` и
-  `LOGGED_IN_USER_LIST` в `span[data-liveboardupdate]` и обновляет только их
+  `LOGGED_IN_USER_LIST` в `span[data-liveblocks]` и обновляет только их
   содержимое, не затрагивая `RECORD_USERS`, `LEGEND` и вставки других
   расширений. На страницах, где ядро ограничивает онлайн-список форумом
   (`viewforum.php`, `viewtopic.php`), клиент получает от слушателя заголовка

@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class online_block_test extends \phpbb_test_case
 {
@@ -108,7 +108,7 @@ class online_block_test extends \phpbb_test_case
 
 	protected function get_block(?array $config = null)
 	{
-		return new \rxu\liveboardupdate\blocks\online_block(
+		return new \rxu\liveblocks\blocks\online_block(
 			$config === null ? $this->config : new \phpbb\config\config($config),
 			$this->auth,
 			$this->request,
@@ -121,7 +121,7 @@ class online_block_test extends \phpbb_test_case
 		$block = $this->get_block();
 
 		$this->assertSame('online', $block->get_name());
-		$this->assertSame('LIVEBOARDUPDATE_BLOCK_ONLINE', $block->get_title());
+		$this->assertSame('LIVEBLOCKS_BLOCK_ONLINE', $block->get_title());
 	}
 
 	public function is_available_data()
@@ -172,7 +172,7 @@ class online_block_test extends \phpbb_test_case
 			[
 				'item'		=> 'user',
 				'item_id'	=> 2,
-				'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('user', 2, $this->user),
+				'hash'		=> \rxu\liveblocks\blocks\online_block::get_scope_hash('user', 2, $this->user),
 			],
 		];
 
@@ -197,7 +197,7 @@ class online_block_test extends \phpbb_test_case
 		$this->request_vars = [
 			'item'		=> 'forum',
 			'item_id'	=> 5,
-			'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 5, $this->user),
+			'hash'		=> \rxu\liveblocks\blocks\online_block::get_scope_hash('forum', 5, $this->user),
 		];
 
 		$block = $this->get_block();
@@ -214,8 +214,8 @@ class online_block_test extends \phpbb_test_case
 		$this->user->data['user_id'] = ANONYMOUS;
 		$this->user->data['user_form_salt'] = '';
 
-		$this->assertSame('', \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 5, $this->user));
-		$this->assertFalse(\rxu\liveboardupdate\blocks\online_block::is_valid_scope_hash('', 'forum', 5, $this->user));
+		$this->assertSame('', \rxu\liveblocks\blocks\online_block::get_scope_hash('forum', 5, $this->user));
+		$this->assertFalse(\rxu\liveblocks\blocks\online_block::is_valid_scope_hash('', 'forum', 5, $this->user));
 
 		$this->request_vars = [
 			'item'		=> 'forum',

@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class pm_block_test extends \phpbb_test_case
 {
@@ -24,7 +24,7 @@ class pm_block_test extends \phpbb_test_case
 				return !empty($acl[$option]);
 			});
 
-		return new \rxu\liveboardupdate\blocks\pm_block(new \phpbb\config\config($config), $user, $auth);
+		return new \rxu\liveblocks\blocks\pm_block(new \phpbb\config\config($config), $user, $auth);
 	}
 
 	public function test_get_name_and_title()
@@ -32,7 +32,7 @@ class pm_block_test extends \phpbb_test_case
 		$block = $this->get_block();
 
 		$this->assertSame('pm', $block->get_name());
-		$this->assertSame('LIVEBOARDUPDATE_BLOCK_PM', $block->get_title());
+		$this->assertSame('LIVEBLOCKS_BLOCK_PM', $block->get_title());
 	}
 
 	public function is_available_data()

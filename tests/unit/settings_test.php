@@ -1,30 +1,30 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class settings_test extends \phpbb_test_case
 {
 	public function test_constants()
 	{
-		$this->assertSame(5, \rxu\liveboardupdate\core\settings::MIN_INTERVAL);
-		$this->assertSame(3600, \rxu\liveboardupdate\core\settings::MAX_INTERVAL);
-		$this->assertSame(60, \rxu\liveboardupdate\core\settings::DEFAULT_INTERVAL);
+		$this->assertSame(5, \rxu\liveblocks\core\settings::MIN_INTERVAL);
+		$this->assertSame(3600, \rxu\liveblocks\core\settings::MAX_INTERVAL);
+		$this->assertSame(60, \rxu\liveblocks\core\settings::DEFAULT_INTERVAL);
 	}
 
 	public function get_config_key_data()
 	{
 		return [
-			['notifications', 'enabled', 'liveboardupdate_notifications_enabled'],
-			['pm', 'interval', 'liveboardupdate_pm_interval'],
-			['custom_block', 'enabled', 'liveboardupdate_custom_block_enabled'],
+			['notifications', 'enabled', 'liveblocks_notifications_enabled'],
+			['pm', 'interval', 'liveblocks_pm_interval'],
+			['custom_block', 'enabled', 'liveblocks_custom_block_enabled'],
 		];
 	}
 
@@ -33,7 +33,7 @@ class settings_test extends \phpbb_test_case
 	 */
 	public function test_get_config_key($block_name, $setting, $expected)
 	{
-		$settings = new \rxu\liveboardupdate\core\settings(new \phpbb\config\config([]));
+		$settings = new \rxu\liveblocks\core\settings(new \phpbb\config\config([]));
 
 		$this->assertSame($expected, $settings->get_config_key($block_name, $setting));
 	}
@@ -60,10 +60,10 @@ class settings_test extends \phpbb_test_case
 
 		if ($value !== null)
 		{
-			$config['liveboardupdate_pm_enabled'] = $value;
+			$config['liveblocks_pm_enabled'] = $value;
 		}
 
-		$settings = new \rxu\liveboardupdate\core\settings($config);
+		$settings = new \rxu\liveblocks\core\settings($config);
 
 		$this->assertSame($expected, $settings->is_enabled('pm'));
 	}
@@ -94,10 +94,10 @@ class settings_test extends \phpbb_test_case
 
 		if ($value !== null)
 		{
-			$config['liveboardupdate_pm_interval'] = $value;
+			$config['liveblocks_pm_interval'] = $value;
 		}
 
-		$settings = new \rxu\liveboardupdate\core\settings($config);
+		$settings = new \rxu\liveblocks\core\settings($config);
 
 		$this->assertSame($expected, $settings->get_interval('pm'));
 	}
@@ -122,7 +122,7 @@ class settings_test extends \phpbb_test_case
 	 */
 	public function test_sanitize_interval($interval, $expected)
 	{
-		$settings = new \rxu\liveboardupdate\core\settings(new \phpbb\config\config([]));
+		$settings = new \rxu\liveblocks\core\settings(new \phpbb\config\config([]));
 
 		$this->assertSame($expected, $settings->sanitize_interval($interval));
 	}
@@ -130,19 +130,19 @@ class settings_test extends \phpbb_test_case
 	public function test_save()
 	{
 		$config = new \phpbb\config\config([]);
-		$settings = new \rxu\liveboardupdate\core\settings($config);
+		$settings = new \rxu\liveblocks\core\settings($config);
 
 		$settings->save('notifications', true, 15);
 		$settings->save('pm', false, 99999);
 		$settings->save('online', 1, 1);
 
-		$this->assertTrue($config->offsetExists('liveboardupdate_notifications_enabled'));
-		$this->assertTrue($config->offsetExists('liveboardupdate_notifications_interval'));
-		$this->assertSame(1, $config['liveboardupdate_notifications_enabled']);
-		$this->assertSame(15, $config['liveboardupdate_notifications_interval']);
-		$this->assertSame(0, $config['liveboardupdate_pm_enabled']);
-		$this->assertSame(3600, $config['liveboardupdate_pm_interval']);
-		$this->assertSame(1, $config['liveboardupdate_online_enabled']);
-		$this->assertSame(5, $config['liveboardupdate_online_interval']);
+		$this->assertTrue($config->offsetExists('liveblocks_notifications_enabled'));
+		$this->assertTrue($config->offsetExists('liveblocks_notifications_interval'));
+		$this->assertSame(1, $config['liveblocks_notifications_enabled']);
+		$this->assertSame(15, $config['liveblocks_notifications_interval']);
+		$this->assertSame(0, $config['liveblocks_pm_enabled']);
+		$this->assertSame(3600, $config['liveblocks_pm_interval']);
+		$this->assertSame(1, $config['liveblocks_online_enabled']);
+		$this->assertSame(5, $config['liveblocks_online_interval']);
 	}
 }

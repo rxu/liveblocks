@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class notifications_block_test extends \phpbb_test_case
 {
@@ -68,7 +68,7 @@ class notifications_block_test extends \phpbb_test_case
 
 	protected function create_block(array $config = [])
 	{
-		return new \rxu\liveboardupdate\blocks\notifications_block(
+		return new \rxu\liveblocks\blocks\notifications_block(
 			new \phpbb\config\config(array_merge([
 				'load_notifications'		=> 1,
 				'allow_board_notifications'	=> 1,
@@ -104,7 +104,7 @@ class notifications_block_test extends \phpbb_test_case
 		$block = $this->create_block();
 
 		$this->assertSame('notifications', $block->get_name());
-		$this->assertSame('LIVEBOARDUPDATE_BLOCK_NOTIFICATIONS', $block->get_title());
+		$this->assertSame('LIVEBLOCKS_BLOCK_NOTIFICATIONS', $block->get_title());
 	}
 
 	public function is_available_data()
@@ -196,7 +196,7 @@ class notifications_block_test extends \phpbb_test_case
 			->method('assign_block_vars')
 			->willReturnCallback(function ($block_name, $vars) use (&$assigned)
 			{
-				$this->assertSame('liveboardupdate_notifications', $block_name);
+				$this->assertSame('liveblocks_notifications', $block_name);
 				$assigned[] = $vars;
 			});
 
@@ -234,7 +234,7 @@ class notifications_block_test extends \phpbb_test_case
 		], $data);
 
 		$this->assertSame('./styles/my%20style/theme', $template_vars['T_THEME_PATH']);
-		$this->assertSame(['@rxu_liveboardupdate/live/notifications.html', '', true], $display_args);
+		$this->assertSame(['@rxu_liveblocks/live/notifications.html', '', true], $display_args);
 		$this->assertSame($rows[0], $assigned[0]);
 		$this->assertSame('existing-mark-url', $assigned[0]['U_MARK_READ']);
 

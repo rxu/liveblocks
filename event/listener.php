@@ -1,18 +1,18 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\event;
+namespace rxu\liveblocks\event;
 
-use rxu\liveboardupdate\blocks\online_block;
-use rxu\liveboardupdate\core\block_registry;
-use rxu\liveboardupdate\core\settings;
+use rxu\liveblocks\blocks\online_block;
+use rxu\liveblocks\core\block_registry;
+use rxu\liveblocks\core\settings;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 class listener implements EventSubscriberInterface
@@ -113,7 +113,7 @@ class listener implements EventSubscriberInterface
 
 			$block_config = [
 				'name'		=> $name,
-				'url'		=> $this->controller_helper->route('rxu_liveboardupdate_live', ['block' => $name]),
+				'url'		=> $this->controller_helper->route('rxu_liveblocks_live', ['block' => $name]),
 				'interval'	=> $this->settings->get_interval($name),
 			];
 
@@ -135,8 +135,8 @@ class listener implements EventSubscriberInterface
 		}
 
 		$this->template->assign_vars([
-			'S_LIVEBOARDUPDATE'			=> true,
-			'LIVEBOARDUPDATE_CONFIG'	=> json_encode(
+			'S_LIVEBLOCKS'			=> true,
+			'LIVEBLOCKS_CONFIG'	=> json_encode(
 				['blocks' => $client_blocks],
 				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 			),
@@ -155,7 +155,7 @@ class listener implements EventSubscriberInterface
 		$total_users_online = $this->template->retrieve_var('TOTAL_USERS_ONLINE');
 		if (!empty($total_users_online))
 		{
-			$this->template->assign_var('TOTAL_USERS_ONLINE', '<span data-liveboardupdate="total_online">' . $total_users_online . '</span>');
+			$this->template->assign_var('TOTAL_USERS_ONLINE', '<span data-liveblocks="total_online">' . $total_users_online . '</span>');
 			$wrapped = true;
 		}
 
@@ -166,7 +166,7 @@ class listener implements EventSubscriberInterface
 			$logged_in_user_list = $this->template->retrieve_var('LOGGED_IN_USER_LIST');
 			if (!empty($logged_in_user_list))
 			{
-				$this->template->assign_var('LOGGED_IN_USER_LIST', '<span data-liveboardupdate="online_userlist">' . $logged_in_user_list . '</span>');
+				$this->template->assign_var('LOGGED_IN_USER_LIST', '<span data-liveblocks="online_userlist">' . $logged_in_user_list . '</span>');
 				$wrapped = true;
 			}
 		}

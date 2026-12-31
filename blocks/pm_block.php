@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\blocks;
+namespace rxu\liveblocks\blocks;
 
 class pm_block implements live_block_interface
 {
@@ -48,7 +48,7 @@ class pm_block implements live_block_interface
 	 */
 	public function get_title()
 	{
-		return 'LIVEBOARDUPDATE_BLOCK_PM';
+		return 'LIVEBLOCKS_BLOCK_PM';
 	}
 
 	/**

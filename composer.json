@@ -1,5 +1,5 @@
 {
-	"name": "rxu/liveboardupdate",
+	"name": "rxu/liveblocks",
 	"type": "phpbb-extension",
 	"description": "Live updates notifications, private message counter and online users list without reloading the page.",
 	"homepage": "https://www.phpbbguru.net",
@@ -17,7 +17,7 @@
 		"php": "^7.2 || ^8.0"
 	},
 	"extra": {
-		"display-name": "Live board update",
+		"display-name": "Live blocks",
 		"soft-require": {
 			"phpbb/phpbb": ">=3.3.0"
 		}

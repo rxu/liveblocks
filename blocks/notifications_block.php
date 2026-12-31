@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\blocks;
+namespace rxu\liveblocks\blocks;
 
 class notifications_block implements live_block_interface
 {
@@ -68,7 +68,7 @@ class notifications_block implements live_block_interface
 	 */
 	public function get_title()
 	{
-		return 'LIVEBOARDUPDATE_BLOCK_NOTIFICATIONS';
+		return 'LIVEBLOCKS_BLOCK_NOTIFICATIONS';
 	}
 
 	/**
@@ -105,12 +105,12 @@ class notifications_block implements live_block_interface
 				);
 			}
 
-			$this->template->assign_block_vars('liveboardupdate_notifications', $row);
+			$this->template->assign_block_vars('liveblocks_notifications', $row);
 		}
 
 		$this->template->assign_var('T_THEME_PATH', $this->path_helper->get_web_root_path() . 'styles/' . rawurlencode($this->user->style['style_path']) . '/theme');
 
-		$html = $this->template->assign_display('@rxu_liveboardupdate/live/notifications.html', '', true);
+		$html = $this->template->assign_display('@rxu_liveblocks/live/notifications.html', '', true);
 		$mark_hash = generate_link_hash('mark_all_notifications_read');
 
 		return [

@@ -1,5 +1,5 @@
-{% if loops.liveboardupdate_notifications is defined and loops.liveboardupdate_notifications|length > 0 %}
-	{% for notification in loops.liveboardupdate_notifications %}
+{% if loops.liveblocks_notifications is defined and loops.liveblocks_notifications|length > 0 %}
+	{% for notification in loops.liveblocks_notifications %}
 		<li class="{% if notification.UNREAD %}bg2{% endif %}{% if notification.STYLING %} {{ notification.STYLING }}{% endif %}{% if not notification.URL %} no-url{% endif %}">
 			{% if notification.URL %}
 				<a class="notification-block" href="{% if notification.UNREAD %}{{ notification.U_MARK_READ }}{% else %}{{ notification.URL }}{% endif %}" data-real-url="{{ notification.URL }}">

@@ -1,23 +1,23 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\functional;
+namespace rxu\liveblocks\tests\functional;
 
 /**
  * @group functional
  */
-class liveboardupdate_test extends \phpbb_functional_test_case
+class liveblocks_test extends \phpbb_functional_test_case
 {
 	static protected function setup_extensions()
 	{
-		return ['rxu/liveboardupdate'];
+		return ['rxu/liveblocks'];
 	}
 
 	protected function ajax_request($path, array $params = [])
@@ -58,7 +58,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 
 	protected function get_live_config($content)
 	{
-		$this->assertSame(1, preg_match('/LIVEBOARDUPDATE_CONFIG\s*=\s*(\{.*?\});/s', $content, $matches));
+		$this->assertSame(1, preg_match('/LIVEBLOCKS_CONFIG\s*=\s*(\{.*?\});/s', $content, $matches));
 		$config = json_decode($matches[1], true);
 		$this->assertIsArray($config);
 		$this->assertArrayHasKey('blocks', $config);
@@ -148,7 +148,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$crawler = self::request('GET', 'index.php');
 		$content = self::get_content();
 
-		$this->assertStringContainsString('liveboardupdate.js', $content);
+		$this->assertStringContainsString('liveblocks.js', $content);
 
 		$config = $this->get_live_config($content);
 		$blocks = $this->blocks_by_name($config);
@@ -162,8 +162,8 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertSame(60, $online['interval']);
 		$this->assertArrayNotHasKey('params', $online);
 
-		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
-		$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+		$this->assertSame(1, $crawler->filter('[data-liveblocks="total_online"]')->count());
+		$this->assertSame(0, $crawler->filter('[data-liveblocks="online_userlist"]')->count());
 	}
 
 	public function test_guest_gets_no_scoped_online_update_on_forum_pages()
@@ -173,8 +173,8 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 			$crawler = self::request('GET', $page);
 			$content = self::get_content();
 
-			$this->assertStringNotContainsString('LIVEBOARDUPDATE_CONFIG', $content, $page);
-			$this->assertSame(0, $crawler->filter('[data-liveboardupdate]')->count(), $page);
+			$this->assertStringNotContainsString('LIVEBLOCKS_CONFIG', $content, $page);
+			$this->assertSame(0, $crawler->filter('[data-liveblocks]')->count(), $page);
 		}
 	}
 
@@ -195,8 +195,8 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString('live/notifications', $blocks['notifications']['url']);
 		$this->assertStringContainsString('live/pm', $blocks['pm']['url']);
 		$this->assertStringContainsString('live/online', $blocks['online']['url']);
-		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
-		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+		$this->assertSame(1, $crawler->filter('[data-liveblocks="total_online"]')->count());
+		$this->assertSame(1, $crawler->filter('[data-liveblocks="online_userlist"]')->count());
 	}
 
 	public function test_online_block_uses_signed_scope_on_forum_scoped_pages()
@@ -215,8 +215,8 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 			$this->assertArrayHasKey('notifications', $blocks, $page);
 			$this->assertArrayHasKey('pm', $blocks, $page);
 			// Core templates output only LOGGED_IN_USER_LIST on forum pages.
-			$this->assertSame(0, $crawler->filter('[data-liveboardupdate="total_online"]')->count(), $page);
-			$this->assertSame(1, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count(), $page);
+			$this->assertSame(0, $crawler->filter('[data-liveblocks="total_online"]')->count(), $page);
+			$this->assertSame(1, $crawler->filter('[data-liveblocks="online_userlist"]')->count(), $page);
 
 			$params = $blocks['online']['params'];
 			$this->assertSame('forum', $params['item'], $page);
@@ -566,8 +566,8 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 			$this->login('noprofileuser');
 
 			$crawler = self::request('GET', 'index.php');
-			$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
-			$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+			$this->assertSame(1, $crawler->filter('[data-liveblocks="total_online"]')->count());
+			$this->assertSame(0, $crawler->filter('[data-liveblocks="online_userlist"]')->count());
 
 			$this->ajax_request('app.php/live/online');
 			$data = $this->get_json_response(200);
@@ -590,7 +590,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 	public function test_disabled_block_is_omitted_and_unavailable()
 	{
 		$db = self::get_db();
-		$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '0' WHERE config_name = 'liveboardupdate_pm_enabled'");
+		$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '0' WHERE config_name = 'liveblocks_pm_enabled'");
 		$this->purge_cache();
 
 		try
@@ -614,7 +614,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		}
 		finally
 		{
-			$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '1' WHERE config_name = 'liveboardupdate_pm_enabled'");
+			$db->sql_query('UPDATE ' . CONFIG_TABLE . " SET config_value = '1' WHERE config_name = 'liveblocks_pm_enabled'");
 			$this->purge_cache();
 		}
 	}

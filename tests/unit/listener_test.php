@@ -1,24 +1,24 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class listener_test extends \phpbb_test_case
 {
-	/** @var \rxu\liveboardupdate\core\block_registry|\PHPUnit\Framework\MockObject\MockObject */
+	/** @var \rxu\liveblocks\core\block_registry|\PHPUnit\Framework\MockObject\MockObject */
 	protected $registry;
 
 	/** @var \phpbb\config\config */
 	protected $config;
 
-	/** @var \rxu\liveboardupdate\core\settings */
+	/** @var \rxu\liveblocks\core\settings */
 	protected $settings;
 
 	/** @var \phpbb\template\template|\PHPUnit\Framework\MockObject\MockObject */
@@ -35,16 +35,16 @@ class listener_test extends \phpbb_test_case
 		parent::setUp();
 
 		$this->config = new \phpbb\config\config([
-			'liveboardupdate_notifications_enabled'	=> 1,
-			'liveboardupdate_notifications_interval'	=> 15,
-			'liveboardupdate_pm_enabled'				=> 1,
-			'liveboardupdate_pm_interval'				=> 30,
-			'liveboardupdate_online_enabled'			=> 1,
-			'liveboardupdate_online_interval'			=> 60,
+			'liveblocks_notifications_enabled'	=> 1,
+			'liveblocks_notifications_interval'	=> 15,
+			'liveblocks_pm_enabled'				=> 1,
+			'liveblocks_pm_interval'				=> 30,
+			'liveblocks_online_enabled'			=> 1,
+			'liveblocks_online_interval'			=> 60,
 		]);
 
-		$this->registry = $this->createMock(\rxu\liveboardupdate\core\block_registry::class);
-		$this->settings = new \rxu\liveboardupdate\core\settings($this->config);
+		$this->registry = $this->createMock(\rxu\liveblocks\core\block_registry::class);
+		$this->settings = new \rxu\liveblocks\core\settings($this->config);
 		$this->template = $this->createMock(\phpbb\template\template::class);
 		$this->user = $this->createMock(\phpbb\user::class);
 		$this->user->data = [
@@ -58,7 +58,7 @@ class listener_test extends \phpbb_test_case
 
 	protected function create_listener()
 	{
-		return new \rxu\liveboardupdate\event\listener(
+		return new \rxu\liveblocks\event\listener(
 			$this->registry,
 			$this->settings,
 			$this->template,
@@ -69,7 +69,7 @@ class listener_test extends \phpbb_test_case
 
 	protected function create_block($name, $available = true)
 	{
-		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 		$block->method('get_name')
 			->willReturn($name);
 		$block->method('is_available')
@@ -83,7 +83,7 @@ class listener_test extends \phpbb_test_case
 		$this->controller_helper->method('route')
 			->willReturnCallback(function ($route_name, array $params = []) use ($urls)
 			{
-				$this->assertSame('rxu_liveboardupdate_live', $route_name);
+				$this->assertSame('rxu_liveblocks_live', $route_name);
 
 				return isset($urls[$params['block']]) ? $urls[$params['block']] : '/live/' . $params['block'];
 			});
@@ -93,7 +93,7 @@ class listener_test extends \phpbb_test_case
 	{
 		$this->assertSame([
 			'core.page_header_after'	=> 'page_header_after',
-		], \rxu\liveboardupdate\event\listener::getSubscribedEvents());
+		], \rxu\liveblocks\event\listener::getSubscribedEvents());
 	}
 
 	public function test_bot_does_not_get_live_config()
@@ -133,7 +133,7 @@ class listener_test extends \phpbb_test_case
 
 		$this->create_listener()->page_header_after(new \phpbb\event\data([]));
 
-		$this->assertTrue($template_vars['S_LIVEBOARDUPDATE']);
+		$this->assertTrue($template_vars['S_LIVEBLOCKS']);
 		$this->assertSame([
 			'blocks'	=> [
 				[
@@ -147,12 +147,12 @@ class listener_test extends \phpbb_test_case
 					'interval'	=> 30,
 				],
 			],
-		], json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true));
+		], json_decode($template_vars['LIVEBLOCKS_CONFIG'], true));
 	}
 
 	public function test_skips_disabled_and_unavailable_blocks()
 	{
-		$this->config['liveboardupdate_notifications_enabled'] = 0;
+		$this->config['liveblocks_notifications_enabled'] = 0;
 		$this->registry->method('get_blocks')
 			->willReturn([
 				'notifications'	=> $this->create_block('notifications', true),
@@ -173,7 +173,7 @@ class listener_test extends \phpbb_test_case
 				'custom'	=> $this->create_block('custom'),
 				'disabled'	=> $disabled,
 			]);
-		$this->config['liveboardupdate_disabled_enabled'] = 0;
+		$this->config['liveblocks_disabled_enabled'] = 0;
 		$this->mock_routes(['custom' => '/live/custom']);
 
 		$template_vars = [];
@@ -194,7 +194,7 @@ class listener_test extends \phpbb_test_case
 					'interval'	=> 60,
 				],
 			],
-		], json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true));
+		], json_decode($template_vars['LIVEBLOCKS_CONFIG'], true));
 	}
 
 	public function test_json_config_escapes_special_characters()
@@ -215,7 +215,7 @@ class listener_test extends \phpbb_test_case
 
 		$this->create_listener()->page_header_after(new \phpbb\event\data([]));
 
-		$raw = $template_vars['LIVEBOARDUPDATE_CONFIG'];
+		$raw = $template_vars['LIVEBLOCKS_CONFIG'];
 		$this->assertStringNotContainsString('<', $raw);
 		$this->assertStringNotContainsString('>', $raw);
 		$this->assertStringNotContainsString('&', $raw);
@@ -271,11 +271,11 @@ class listener_test extends \phpbb_test_case
 		$this->create_listener()->page_header_after($event);
 
 		$this->assertSame([
-			'TOTAL_USERS_ONLINE'	=> '<span data-liveboardupdate="total_online">Total users online</span>',
-			'LOGGED_IN_USER_LIST'	=> '<span data-liveboardupdate="online_userlist">Users online</span>',
+			'TOTAL_USERS_ONLINE'	=> '<span data-liveblocks="total_online">Total users online</span>',
+			'LOGGED_IN_USER_LIST'	=> '<span data-liveblocks="online_userlist">Users online</span>',
 		], $assigned_vars);
 
-		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
 		$this->assertSame([
 			[
 				'name'		=> 'online',
@@ -333,19 +333,19 @@ class listener_test extends \phpbb_test_case
 		$this->create_listener()->page_header_after($event);
 
 		$this->assertSame([
-			'TOTAL_USERS_ONLINE'	=> '<span data-liveboardupdate="total_online">Total users online</span>',
-			'LOGGED_IN_USER_LIST'	=> '<span data-liveboardupdate="online_userlist">Users online</span>',
+			'TOTAL_USERS_ONLINE'	=> '<span data-liveblocks="total_online">Total users online</span>',
+			'LOGGED_IN_USER_LIST'	=> '<span data-liveblocks="online_userlist">Users online</span>',
 		], $assigned_vars);
 
-		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
 		$online_config = $config['blocks'][0];
 		$this->assertSame('online', $online_config['name']);
 		$this->assertSame([
 			'item'		=> 'forum',
 			'item_id'	=> 2,
-			'hash'		=> \rxu\liveboardupdate\blocks\online_block::get_scope_hash('forum', 2, $this->user),
+			'hash'		=> \rxu\liveblocks\blocks\online_block::get_scope_hash('forum', 2, $this->user),
 		], $online_config['params']);
-		$this->assertTrue(\rxu\liveboardupdate\blocks\online_block::is_valid_scope_hash($online_config['params']['hash'], 'forum', 2, $this->user));
+		$this->assertTrue(\rxu\liveblocks\blocks\online_block::is_valid_scope_hash($online_config['params']['hash'], 'forum', 2, $this->user));
 	}
 
 	public function test_online_block_is_skipped_for_guest_on_item_scoped_pages()
@@ -464,7 +464,7 @@ class listener_test extends \phpbb_test_case
 
 		$this->create_listener()->page_header_after($event);
 
-		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
 		$this->assertSame([
 			[
 				'name'		=> 'notifications',
@@ -511,10 +511,10 @@ class listener_test extends \phpbb_test_case
 		$this->create_listener()->page_header_after($event);
 
 		$this->assertSame([
-			'TOTAL_USERS_ONLINE'	=> '<span data-liveboardupdate="total_online">Total users online</span>',
+			'TOTAL_USERS_ONLINE'	=> '<span data-liveblocks="total_online">Total users online</span>',
 		], $assigned_vars);
 
-		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
 		$this->assertSame([
 			[
 				'name'		=> 'online',

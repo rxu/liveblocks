@@ -1,17 +1,17 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\controller;
+namespace rxu\liveblocks\controller;
 
-use rxu\liveboardupdate\core\block_registry;
-use rxu\liveboardupdate\core\settings;
+use rxu\liveblocks\core\block_registry;
+use rxu\liveblocks\core\settings;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 class live_controller

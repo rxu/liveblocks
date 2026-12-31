@@ -1,21 +1,21 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\tests\unit;
+namespace rxu\liveblocks\tests\unit;
 
 class live_controller_test extends \phpbb_test_case
 {
-	/** @var \rxu\liveboardupdate\core\block_registry|\PHPUnit\Framework\MockObject\MockObject */
+	/** @var \rxu\liveblocks\core\block_registry|\PHPUnit\Framework\MockObject\MockObject */
 	protected $registry;
 
-	/** @var \rxu\liveboardupdate\core\settings|\PHPUnit\Framework\MockObject\MockObject */
+	/** @var \rxu\liveblocks\core\settings|\PHPUnit\Framework\MockObject\MockObject */
 	protected $settings;
 
 	/** @var \phpbb\user|\PHPUnit\Framework\MockObject\MockObject */
@@ -39,8 +39,8 @@ class live_controller_test extends \phpbb_test_case
 		$request = new \phpbb_mock_request();
 		$symfony_request = null;
 
-		$this->registry = $this->createMock(\rxu\liveboardupdate\core\block_registry::class);
-		$this->settings = $this->createMock(\rxu\liveboardupdate\core\settings::class);
+		$this->registry = $this->createMock(\rxu\liveblocks\core\block_registry::class);
+		$this->settings = $this->createMock(\rxu\liveblocks\core\settings::class);
 		$this->user = $this->createMock(\phpbb\user::class);
 	}
 
@@ -57,7 +57,7 @@ class live_controller_test extends \phpbb_test_case
 
 	protected function create_controller($request, $block_registry = null, $settings = null)
 	{
-		return new class($block_registry ?: $this->registry, $settings ?: $this->settings, $request, $this->user) extends \rxu\liveboardupdate\controller\live_controller {
+		return new class($block_registry ?: $this->registry, $settings ?: $this->settings, $request, $this->user) extends \rxu\liveblocks\controller\live_controller {
 			public function get_local_redirect_for_test($page)
 			{
 				return $this->get_local_redirect($page);
@@ -81,7 +81,7 @@ class live_controller_test extends \phpbb_test_case
 
 	protected function create_block(array $data = [], $available = true)
 	{
-		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 		$block->method('is_available')
 			->willReturn($available);
 		$block->method('get_data')
@@ -204,7 +204,7 @@ class live_controller_test extends \phpbb_test_case
 			'item_id'	=> '2',
 		]);
 		$block_data = ['online_userlist' => 'users', 'total_online' => 'total'];
-		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 
 		$this->registry->method('get_block')
 			->with('online')
@@ -248,7 +248,7 @@ class live_controller_test extends \phpbb_test_case
 			'item'		=> 'INVALID-ITEM',
 			'item_id'	=> '-5',
 		]);
-		$block = $this->createMock(\rxu\liveboardupdate\blocks\live_block_interface::class);
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 
 		$this->registry->method('get_block')
 			->with('pm')

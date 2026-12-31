@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\acp;
+namespace rxu\liveblocks\acp;
 
 class main_module
 {
@@ -20,27 +20,27 @@ class main_module
 	{
 		global $phpbb_container, $language, $template, $request;
 
-		/** @var \rxu\liveboardupdate\core\block_registry $registry */
-		$registry = $phpbb_container->get('rxu.liveboardupdate.block_registry');
+		/** @var \rxu\liveblocks\core\block_registry $registry */
+		$registry = $phpbb_container->get('rxu.liveblocks.block_registry');
 
-		/** @var \rxu\liveboardupdate\core\settings $settings */
-		$settings = $phpbb_container->get('rxu.liveboardupdate.settings');
+		/** @var \rxu\liveblocks\core\settings $settings */
+		$settings = $phpbb_container->get('rxu.liveblocks.settings');
 
-		$language->add_lang('info_acp_liveboardupdate', 'rxu/liveboardupdate');
-		$language->add_lang('common', 'rxu/liveboardupdate');
+		$language->add_lang('info_acp_liveblocks', 'rxu/liveblocks');
+		$language->add_lang('common', 'rxu/liveblocks');
 
-		$this->tpl_name = 'acp_liveboardupdate';
-		$this->page_title = 'ACP_LIVEBOARDUPDATE_SETTINGS';
+		$this->tpl_name = 'acp_liveblocks';
+		$this->page_title = 'ACP_LIVEBLOCKS_SETTINGS';
 
 		$blocks = $registry->get_blocks();
 		$display_vars = [
-			'title'	=> 'ACP_LIVEBOARDUPDATE_SETTINGS',
+			'title'	=> 'ACP_LIVEBLOCKS_SETTINGS',
 			'vars'	=> [],
 		];
 		$defaults = [];
 
-		$min_interval = \rxu\liveboardupdate\core\settings::MIN_INTERVAL;
-		$max_interval = \rxu\liveboardupdate\core\settings::MAX_INTERVAL;
+		$min_interval = \rxu\liveblocks\core\settings::MIN_INTERVAL;
+		$max_interval = \rxu\liveblocks\core\settings::MAX_INTERVAL;
 
 		foreach ($blocks as $name => $block)
 		{
@@ -52,13 +52,13 @@ class main_module
 
 			$display_vars['vars']['legend_' . $name] = $block->get_title();
 			$display_vars['vars'][$enabled_key] = [
-				'lang'		=> 'ACP_LIVEBOARDUPDATE_ENABLED',
+				'lang'		=> 'ACP_LIVEBLOCKS_ENABLED',
 				'validate'	=> 'bool',
 				'type'		=> 'radio:yes_no',
 				'explain'	=> false,
 			];
 			$display_vars['vars'][$interval_key] = [
-				'lang'		=> 'ACP_LIVEBOARDUPDATE_INTERVAL',
+				'lang'		=> 'ACP_LIVEBLOCKS_INTERVAL',
 				'validate'	=> 'int:' . $min_interval . ':' . $max_interval,
 				'type'		=> 'number:' . $min_interval . ':' . $max_interval,
 				'explain'	=> true,
@@ -66,7 +66,7 @@ class main_module
 			];
 		}
 
-		add_form_key('liveboardupdate_config');
+		add_form_key('liveblocks_config');
 
 		$submit = $request->is_set_post('submit');
 		$cfg_array = $request->is_set('config') ? $request->variable('config', ['' => ''], true) : $defaults;
@@ -74,7 +74,7 @@ class main_module
 
 		validate_config_vars($display_vars['vars'], $cfg_array, $error);
 
-		if ($submit && !check_form_key('liveboardupdate_config'))
+		if ($submit && !check_form_key('liveblocks_config'))
 		{
 			$error[] = $language->lang('FORM_INVALID');
 		}

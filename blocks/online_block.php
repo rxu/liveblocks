@@ -1,14 +1,14 @@
 <?php
 /**
  *
- * Live Board Update extension for the phpBB Forum Software package.
+ * Live Blocks extension for the phpBB Forum Software package.
  *
  * @copyright (c) 2026, rxu, https://www.phpbbguru.net
  * @license GNU General Public License, version 2 (GPL-2.0)
  *
  */
 
-namespace rxu\liveboardupdate\blocks;
+namespace rxu\liveblocks\blocks;
 
 class online_block implements live_block_interface
 {
@@ -90,7 +90,7 @@ class online_block implements live_block_interface
 	 */
 	protected static function get_scope_link_name($item, $item_id)
 	{
-		return 'liveboardupdate_online_' . $item . '_' . (int) $item_id;
+		return 'liveblocks_online_' . $item . '_' . (int) $item_id;
 	}
 
 	/**
@@ -106,7 +106,7 @@ class online_block implements live_block_interface
 	 */
 	public function get_title()
 	{
-		return 'LIVEBOARDUPDATE_BLOCK_ONLINE';
+		return 'LIVEBLOCKS_BLOCK_ONLINE';
 	}
 
 	/**
