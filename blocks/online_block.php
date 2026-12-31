@@ -15,14 +15,19 @@ class online_block implements live_block_interface
 	/** @var \phpbb\config\config */
 	protected $config;
 
+	/** @var \phpbb\auth\auth */
+	protected $auth;
+
 	/**
 	 * Constructor.
 	 *
 	 * @param \phpbb\config\config $config
+	 * @param \phpbb\auth\auth     $auth
 	 */
-	public function __construct(\phpbb\config\config $config)
+	public function __construct(\phpbb\config\config $config, \phpbb\auth\auth $auth)
 	{
 		$this->config = $config;
+		$this->auth = $auth;
 	}
 
 	/**
@@ -58,11 +63,21 @@ class online_block implements live_block_interface
 		$item_id = isset($params['item_id']) ? (int) $params['item_id'] : 0;
 
 		$online_users = obtain_users_online($item_id, $item);
+
+		// Match core page_header(): the user list is only exposed together with
+		// the "Who is online" link when the user may view online users.
+		$can_view_online_users = $this->auth->acl_gets('u_viewprofile', 'a_user', 'a_useradd', 'a_userdel');
+
+		if (!$can_view_online_users)
+		{
+			$online_users['online_users'] = [];
+		}
+
 		$online_strings = obtain_users_online_string($online_users, $item_id, $item);
 
 		return [
 			'total_online'		=> $online_strings['l_online_users'],
-			'online_userlist'	=> $online_strings['online_userlist'],
+			'online_userlist'	=> $can_view_online_users ? $online_strings['online_userlist'] : '',
 		];
 	}
 }

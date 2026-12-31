@@ -18,11 +18,17 @@ class online_block_test extends \phpbb_test_case
 	/** @var \phpbb\config\config */
 	protected $config;
 
+	/** @var \phpbb\user|\PHPUnit\Framework\MockObject\MockObject */
+	protected $user;
+
+	/** @var \phpbb\auth\auth|\PHPUnit\Framework\MockObject\MockObject */
+	protected $auth;
+
 	protected function setUp(): void
 	{
 		parent::setUp();
 
-		global $config, $db, $user, $auth, $phpbb_dispatcher;
+		global $config, $db, $user, $auth, $phpbb_dispatcher, $phpbb_path_helper, $_SID, $_EXTRA_URL;
 
 		$this->queries = [];
 		$this->config = new \phpbb\config\config([
@@ -53,27 +59,46 @@ class online_block_test extends \phpbb_test_case
 			'BROWSING_TOPIC'	=> 'Browsing topic %s',
 		];
 
-		$user = $this->createMock(\phpbb\user::class);
-		$user->method('__get')
+		$this->user = $this->createMock(\phpbb\user::class);
+		$this->user->data = [];
+		$this->user->method('__get')
 			->willReturnCallback(function ($name) use ($lang)
 			{
 				return ($name === 'lang') ? $lang : null;
 			});
-		$user->method('lang')
+		$this->user->method('lang')
 			->willReturnCallback(function ($key)
 			{
 				$args = array_slice(func_get_args(), 1);
 
 				return $key . ($args ? ':' . implode(',', $args) : '');
 			});
+		$user = $this->user;
 
-		$auth = $this->createMock(\phpbb\auth\auth::class);
+		$this->auth = $this->createMock(\phpbb\auth\auth::class);
+		$this->auth->method('acl_gets')
+			->willReturn(true);
+		$this->auth->method('acl_get')
+			->willReturn(true);
+		$auth = $this->auth;
+
 		$phpbb_dispatcher = new \phpbb_mock_event_dispatcher();
+		$phpbb_path_helper = null;
+		$_SID = '';
+		$_EXTRA_URL = [];
+	}
+
+	protected function get_block(?array $config = null)
+	{
+		return new \rxu\liveboardupdate\blocks\online_block(
+			$config === null ? $this->config : new \phpbb\config\config($config),
+			$this->auth
+		);
 	}
 
 	public function test_get_name_and_title()
 	{
-		$block = new \rxu\liveboardupdate\blocks\online_block($this->config);
+		$block = $this->get_block();
 
 		$this->assertSame('online', $block->get_name());
 		$this->assertSame('LIVEBOARDUPDATE_BLOCK_ONLINE', $block->get_title());
@@ -95,14 +120,14 @@ class online_block_test extends \phpbb_test_case
 	 */
 	public function test_is_available(array $config, $expected)
 	{
-		$block = new \rxu\liveboardupdate\blocks\online_block(new \phpbb\config\config($config));
+		$block = $this->get_block($config);
 
 		$this->assertSame($expected, $block->is_available());
 	}
 
 	public function test_get_data_defaults()
 	{
-		$block = new \rxu\liveboardupdate\blocks\online_block($this->config);
+		$block = $this->get_block();
 		$data = $block->get_data([]);
 
 		$this->assertArrayHasKey('total_online', $data);
@@ -115,11 +140,113 @@ class online_block_test extends \phpbb_test_case
 
 	public function test_get_data_with_item_filter()
 	{
-		$block = new \rxu\liveboardupdate\blocks\online_block($this->config);
+		$block = $this->get_block();
 		$data = $block->get_data(['item' => 'topic', 'item_id' => 5]);
 
 		$this->assertStringContainsString('session_topic_id = 5', $this->queries[0]);
 		$this->assertStringContainsString('Browsing topic', $data['online_userlist']);
 		$this->assertStringContainsString('No online users', $data['online_userlist']);
+	}
+
+	public function test_get_data_hides_userlist_without_viewonline_permission()
+	{
+		$auth = $this->createMock(\phpbb\auth\auth::class);
+		$auth->method('acl_gets')
+			->willReturn(false);
+		$this->auth = $auth;
+		global $auth;
+		$auth = $this->auth;
+
+		$block = $this->get_block();
+		$data = $block->get_data([]);
+
+		$this->assertNotEmpty($data['total_online']);
+		$this->assertSame('', $data['online_userlist']);
+		$this->assertCount(1, $this->queries);
+		$this->assertStringNotContainsString('memberlist.php?mode=viewprofile', json_encode($data));
+	}
+
+	protected function configure_online_user_database()
+	{
+		global $db;
+
+		$session_result = new \stdClass();
+		$users_result = new \stdClass();
+		$session_row = [
+			'session_user_id'	=> 2,
+			'session_ip'		=> '127.0.0.1',
+			'session_viewonline'	=> 1,
+		];
+		$user_row = [
+			'username'				=> 'admin',
+			'username_clean'		=> 'admin',
+			'user_id'				=> 2,
+			'user_type'				=> USER_NORMAL,
+			'user_allow_viewonline'	=> 1,
+			'user_colour'			=> '',
+		];
+
+		$results = [$session_result, $users_result];
+		$session_fetched = false;
+
+		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
+		$db->method('sql_query')
+			->willReturnCallback(function ($sql) use (&$results)
+			{
+				return array_shift($results);
+			});
+		$db->method('sql_fetchrow')
+			->willReturnCallback(function ($result) use ($session_result, $session_row, &$session_fetched)
+			{
+				if ($result !== $session_result || $session_fetched)
+				{
+					return false;
+				}
+
+				$session_fetched = true;
+
+				return $session_row;
+			});
+		$db->method('sql_fetchrowset')
+			->willReturnCallback(function ($result) use ($users_result, $user_row)
+			{
+				return ($result === $users_result) ? [$user_row] : [];
+			});
+		$db->method('sql_build_query')
+			->willReturn('SELECT 1');
+		$db->method('sql_in_set')
+			->willReturn('u.user_id IN (2)');
+		$db->method('sql_freeresult')
+			->willReturn(null);
+	}
+
+	public function test_get_data_omits_profile_links_without_u_viewprofile()
+	{
+		global $auth;
+
+		$this->configure_online_user_database();
+
+		$auth = $this->createMock(\phpbb\auth\auth::class);
+		$auth->method('acl_gets')
+			->willReturn(true);
+		$auth->method('acl_get')
+			->willReturnMap([
+				['u_viewprofile', false],
+				['u_viewonline', true],
+			]);
+		$this->user->data = [
+			'user_id'	=> 3,
+		];
+
+		$block = $this->get_block();
+		$data = $block->get_data([]);
+
+		$this->assertStringContainsString('admin', $data['online_userlist']);
+		$this->assertStringNotContainsString('memberlist.php?mode=viewprofile', $data['online_userlist']);
+		$this->assertStringNotContainsString('<a ', $data['online_userlist']);
+		$this->assertSame(
+			'Registered users <span class="username">admin</span>',
+			$data['online_userlist']
+		);
 	}
 }

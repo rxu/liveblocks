@@ -136,11 +136,16 @@ class listener implements EventSubscriberInterface
 			$wrapped = true;
 		}
 
-		$logged_in_user_list = $this->template->retrieve_var('LOGGED_IN_USER_LIST');
-		if (!empty($logged_in_user_list))
+		// Core templates only output LOGGED_IN_USER_LIST when U_VIEWONLINE is set,
+		// i.e. the user may view online users.
+		if (!empty($this->template->retrieve_var('U_VIEWONLINE')))
 		{
-			$this->template->assign_var('LOGGED_IN_USER_LIST', '<span data-liveboardupdate="online_userlist">' . $logged_in_user_list . '</span>');
-			$wrapped = true;
+			$logged_in_user_list = $this->template->retrieve_var('LOGGED_IN_USER_LIST');
+			if (!empty($logged_in_user_list))
+			{
+				$this->template->assign_var('LOGGED_IN_USER_LIST', '<span data-liveboardupdate="online_userlist">' . $logged_in_user_list . '</span>');
+				$wrapped = true;
+			}
 		}
 
 		return $wrapped;

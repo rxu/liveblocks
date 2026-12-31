@@ -240,6 +240,7 @@ class listener_test extends \phpbb_test_case
 			->willReturnMap([
 				['TOTAL_USERS_ONLINE', 'Total users online'],
 				['LOGGED_IN_USER_LIST', 'Users online'],
+				['U_VIEWONLINE', 'viewonline.php'],
 			]);
 
 		$assigned_vars = [];
@@ -301,6 +302,7 @@ class listener_test extends \phpbb_test_case
 			->willReturnMap([
 				['TOTAL_USERS_ONLINE', 'Total users online'],
 				['LOGGED_IN_USER_LIST', ''],
+				['U_VIEWONLINE', 'viewonline.php'],
 			]);
 		$this->template->expects($this->once())
 			->method('assign_var')
@@ -403,6 +405,60 @@ class listener_test extends \phpbb_test_case
 				'name'		=> 'notifications',
 				'url'		=> '/live/notifications',
 				'interval'	=> 15,
+			],
+		], $config['blocks']);
+	}
+
+	public function test_online_block_wraps_only_total_without_viewonline_permission()
+	{
+		$this->registry->method('get_blocks')
+			->willReturn([
+				'online'	=> $this->create_block('online'),
+			]);
+		$this->mock_routes(['online' => '/live/online']);
+		$this->template->method('retrieve_var')
+			->willReturnMap([
+				['TOTAL_USERS_ONLINE', 'Total users online'],
+				['LOGGED_IN_USER_LIST', 'Users online'],
+				['U_VIEWONLINE', ''],
+			]);
+
+		$assigned_vars = [];
+		$this->template->expects($this->once())
+			->method('assign_var')
+			->willReturnCallback(function ($name, $value) use (&$assigned_vars)
+			{
+				$assigned_vars[$name] = $value;
+			});
+
+		$template_vars = [];
+		$this->template->expects($this->once())
+			->method('assign_vars')
+			->willReturnCallback(function ($vars) use (&$template_vars)
+			{
+				$template_vars = $vars;
+			});
+
+		$event = new \phpbb\event\data([
+			'display_online_list'	=> true,
+		]);
+
+		$this->create_listener()->page_header_after($event);
+
+		$this->assertSame([
+			'TOTAL_USERS_ONLINE'	=> '<span data-liveboardupdate="total_online">Total users online</span>',
+		], $assigned_vars);
+
+		$config = json_decode($template_vars['LIVEBOARDUPDATE_CONFIG'], true);
+		$this->assertSame([
+			[
+				'name'		=> 'online',
+				'url'		=> '/live/online',
+				'interval'	=> 60,
+				'params'	=> [
+					'item'		=> 'forum',
+					'item_id'	=> 0,
+				],
 			],
 		], $config['blocks']);
 	}

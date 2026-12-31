@@ -53,6 +53,7 @@ services:
         class: rxu\liveboardupdate\blocks\online_block
         arguments:
             - '@config'
+            - '@auth'
         tags:
             - { name: rxu.liveboardupdate.live_block }
 

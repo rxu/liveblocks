@@ -159,6 +159,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		], $online['params']);
 
 		$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
+		$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
 	}
 
 	public function test_page_config_for_logged_in_user()
@@ -238,7 +239,9 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertArrayHasKey('total_online', $data['data']);
 		$this->assertArrayHasKey('online_userlist', $data['data']);
 		$this->assertIsString($data['data']['total_online']);
-		$this->assertIsString($data['data']['online_userlist']);
+		$this->assertNotEmpty($data['data']['total_online']);
+		$this->assertSame('', $data['data']['online_userlist']);
+		$this->assertStringNotContainsString('mode=viewprofile', $data['data']['online_userlist']);
 		$this->assertIsInt($data['time']);
 	}
 
@@ -278,6 +281,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->assertTrue($data['success']);
 		$this->assertSame('online', $data['block']);
 		$this->assertStringContainsString('admin', $data['data']['online_userlist']);
+		$this->assertStringContainsString('mode=viewprofile', $data['data']['online_userlist']);
 		$this->assertNotEmpty($data['data']['total_online']);
 
 		$this->ajax_request('app.php/live/online', [
@@ -431,6 +435,7 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$this->ajax_request('app.php/live/online');
 		$data = $this->get_json_response(200);
 		$this->assertTrue($data['success']);
+		$this->assertStringContainsString('securityviewer', $data['data']['online_userlist']);
 		$this->assertStringNotContainsString('hiddenuser', $data['data']['online_userlist']);
 
 		// An administrator with u_viewonline can see hidden users as in core.
@@ -440,6 +445,56 @@ class liveboardupdate_test extends \phpbb_functional_test_case
 		$data = $this->get_json_response(200);
 		$this->assertTrue($data['success']);
 		$this->assertStringContainsString('hiddenuser', $data['data']['online_userlist']);
+	}
+
+	public function test_online_requires_viewonline_permission()
+	{
+		$db = self::get_db();
+		$user_id = (int) $this->create_user('noprofileuser');
+
+		$sql = 'SELECT auth_option_id
+			FROM ' . ACL_OPTIONS_TABLE . "
+			WHERE auth_option = 'u_viewprofile'";
+		$result = $db->sql_query_limit($sql, 1);
+		$option_id = (int) $db->sql_fetchfield('auth_option_id');
+		$db->sql_freeresult($result);
+		$this->assertGreaterThan(0, $option_id);
+
+		$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' ' . $db->sql_build_array('INSERT', [
+			'user_id'			=> $user_id,
+			'forum_id'			=> 0,
+			'auth_option_id'	=> $option_id,
+			'auth_role_id'		=> 0,
+			'auth_setting'		=> ACL_NEVER,
+		]);
+		$db->sql_query($sql);
+		$db->sql_query('UPDATE ' . USERS_TABLE . " SET user_permissions = '' WHERE user_id = " . $user_id);
+		$this->purge_cache();
+
+		try
+		{
+			$this->login('noprofileuser');
+
+			$crawler = self::request('GET', 'index.php');
+			$this->assertSame(1, $crawler->filter('[data-liveboardupdate="total_online"]')->count());
+			$this->assertSame(0, $crawler->filter('[data-liveboardupdate="online_userlist"]')->count());
+
+			$this->ajax_request('app.php/live/online');
+			$data = $this->get_json_response(200);
+			$this->assertTrue($data['success']);
+			$this->assertNotEmpty($data['data']['total_online']);
+			$this->assertSame('', $data['data']['online_userlist']);
+			$this->assertStringNotContainsString('mode=viewprofile', $data['data']['online_userlist']);
+		}
+		finally
+		{
+			$db->sql_query('DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $user_id . '
+					AND auth_option_id = ' . $option_id . '
+					AND auth_role_id = 0');
+			$db->sql_query('UPDATE ' . USERS_TABLE . " SET user_permissions = '' WHERE user_id = " . $user_id);
+			$this->purge_cache();
+		}
 	}
 
 	public function test_disabled_block_is_omitted_and_unavailable()
