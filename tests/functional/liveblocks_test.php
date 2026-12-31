@@ -425,8 +425,11 @@ class liveblocks_test extends \phpbb_functional_test_case
 				'//evil.example/viewtopic.php',
 				'/../secret',
 				'/%2e%2e/secret',
+				'/%252e%252e/secret',
 				'/..%5csecret',
 				'/viewtopic.php%0d%0aX-Test: injected',
+				'/viewtopic.php?f=2;t=3',
+				'/viewtopic.php?f=2&t=3%0d%0aX-Test: injected',
 			];
 
 			foreach ($unsafe_pages as $page)

@@ -301,6 +301,15 @@ class live_controller_test extends \phpbb_test_case
 			['/foo/../bar', ''],
 			['/foo/..', ''],
 			['/foo/%2e%2e/bar', ''],
+			['/foo/%252e%252e/bar', ''],
+			['/%252e%252e/outside', ''],
+			['/foo/%252e%252e%252fbar', ''],
+			['/foo;bar', ''],
+			['/viewtopic.php?f=2;t=3', ''],
+			['/viewtopic.php?f=2&t=3%3B', ''],
+			['/viewtopic.php?f=2&#59;t=3', ''],
+			['/viewtopic.php?f=2&t=3%0a', ''],
+			['/viewtopic.php?f=2&t=3%0d%0aX-Test: injected', ''],
 			['/foo//bar', ''],
 			['/foo/%2f%2fbar', ''],
 			['/foo%5cbar', ''],
@@ -343,6 +352,7 @@ class live_controller_test extends \phpbb_test_case
 			'/phpBB/../secret'				=> '',
 			'/phpBB/../phpBB/index.php'		=> '',
 			'/phpBB/%2e%2e/index.php'		=> '',
+			'/phpBB/%252e%252e/index.php'	=> '',
 			'/phpBB//index.php'				=> '',
 		];
 

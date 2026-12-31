@@ -89,6 +89,10 @@ class main_module
 			}
 		}
 
+		$template->assign_vars([
+			'U_ACTION'	=> $this->u_action,
+		]);
+
 		if (count($error))
 		{
 			$template->assign_vars([

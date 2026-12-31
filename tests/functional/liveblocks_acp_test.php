@@ -79,6 +79,10 @@ class liveblocks_acp_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString($this->lang('ACP_LIVEBLOCKS_SETTINGS'), $crawler->filter('div.main h1')->text());
 		$this->assertStringContainsString($this->lang('ACP_LIVEBLOCKS_EXPLAIN'), $crawler->filter('div.main > p')->text());
 
+		$form_action = $crawler->filter('form#acp_liveblocks')->attr('action');
+		$this->assertStringContainsString('i=-rxu-liveblocks-acp-main_module', $form_action);
+		$this->assertStringContainsString('mode=config', $form_action);
+
 		$legends = $crawler->filter('fieldset legend')->each(function ($node)
 		{
 			return $node->text();

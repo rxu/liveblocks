@@ -161,12 +161,14 @@ class live_controller
 			}
 		}
 
-		$path = rawurldecode($parts['path']);
+		$decoded_path = $this->decode_redirect_part($parts['path']);
 
-		if (preg_match('/[\x00-\x1F\x7F]/', $path) || strpos($path, '//') !== false || strpos($path, '\\') !== false || preg_match('#(^|/)\.\.(/|$)#', $path))
+		if (preg_match('/[\x00-\x1F\x7F;]/', $decoded_path) || strpos($decoded_path, '//') !== false || strpos($decoded_path, '\\') !== false || preg_match('#(^|/)\.\.(/|$)#', $decoded_path))
 		{
 			return '';
 		}
+
+		$path = rawurldecode($parts['path']);
 
 		$board_path = isset($board['path']) ? rtrim($board['path'], '/') : '';
 
@@ -193,9 +195,32 @@ class live_controller
 
 		if (isset($parts['query']) && $parts['query'] !== '')
 		{
+			$query = $this->decode_redirect_part($parts['query']);
+
+			if (preg_match('/[\x00-\x1F\x7F;]/', $query) || strpos($query, '\\') !== false)
+			{
+				return '';
+			}
+
 			$redirect .= '?' . $parts['query'];
 		}
 
 		return $redirect;
+	}
+
+	/**
+	 * Decode percent-encoded sequences until the value stops changing.
+	 *
+	 * @param string $value Encoded URL component
+	 * @return string Fully decoded value
+	 */
+	protected function decode_redirect_part($value)
+	{
+		while (($decoded = rawurldecode($value)) !== $value)
+		{
+			$value = $decoded;
+		}
+
+		return $value;
 	}
 }
