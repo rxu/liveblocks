@@ -188,8 +188,36 @@
 		});
 	}
 
-	function getPmBadge() {
-		return $('a[href*="i=pm"] strong.badge').first();
+	function findCounter($container) {
+		var $counter = $container.find('.badge, .counter').first();
+
+		if ($counter.length) {
+			return $counter;
+		}
+
+		return $container.find('strong').first();
+	}
+
+	function getPmLink() {
+		return $('a[href*="i=pm"]').filter(function() {
+			return findCounter($(this)).length > 0;
+		}).first();
+	}
+
+	function updateCounter($container, count) {
+		var $counter = findCounter($container);
+
+		if (!$counter.length) {
+			return;
+		}
+
+		$counter.text(count).toggleClass('hidden', count === 0);
+
+		var $navItem = $container.closest('li.nav-icon');
+
+		if ($navItem.length) {
+			$navItem.toggleClass('non-zero', count > 0);
+		}
 	}
 
 	function getBaseTitle() {
@@ -198,8 +226,8 @@
 		}
 
 		var title = $('title').text();
-		var $badge = $('#notification_list_button').find('strong.badge').first();
-		var initialCount = $badge.length ? parseInt($badge.text(), 10) || 0 : 0;
+		var $counter = findCounter($('#notification_list_button'));
+		var initialCount = $counter.length ? parseInt($counter.text(), 10) || 0 : 0;
 
 		if (initialCount > 0) {
 			title = title.replace(new RegExp('^\\(' + initialCount + '\\)\\s*'), '');
@@ -247,7 +275,7 @@
 		var $button = $('#notification_list_button');
 
 		if ($button.length) {
-			$button.find('strong.badge').first().text(count).toggleClass('hidden', count === 0);
+			updateCounter($button, count);
 		}
 
 		updateTitle(count);
@@ -314,7 +342,7 @@
 
 	lbu.registerBlock('pm', {
 		isActive: function() {
-			return getPmBadge().length > 0;
+			return getPmLink().length > 0;
 		},
 		handle: function(data) {
 			if (!data) {
@@ -322,7 +350,7 @@
 			}
 
 			var count = parseInt(data.unread_count, 10) || 0;
-			getPmBadge().text(count).toggleClass('hidden', count === 0);
+			updateCounter(getPmLink(), count);
 		}
 	});
 

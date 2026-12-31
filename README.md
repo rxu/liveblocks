@@ -204,3 +204,8 @@ handlers (`notifications`, `pm`, `online`) use the same mechanism.
 - The notification title prefix is computed from the initial unread badge
   once, so page titles starting with a number in parentheses (for example a
   topic called `(2024) Results`) are not altered.
+- Notification and private message counters are updated for the prosilver
+  markup (`strong.badge`) as well as for custom templates based on it: the
+  extension supports `.badge`, `.counter` and `strong` count elements and
+  toggles visibility with the `hidden` and `non-zero` classes on
+  `li.nav-icon`.
