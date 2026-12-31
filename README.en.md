@@ -1,0 +1,187 @@
+# Live Board Update
+
+phpBB 3.3 extension for live updates of header elements without reloading the
+page:
+
+- the latest notifications list and unread notifications counter;
+- the unread private messages counter;
+- the online users list (`TOTAL_USERS_ONLINE` and `LOGGED_IN_USER_LIST`).
+
+Blocks are updated independently, each with its own interval and random jitter.
+When the tab is hidden, polling and session heartbeat stop; when the tab becomes
+visible again, they resume. Failed requests use exponential backoff.
+
+## Requirements
+
+- phpBB 3.3.0 or newer
+- PHP 7.2 or 8.x
+
+## Installation
+
+1. Copy the extension to `ext/rxu/liveboardupdate`.
+2. Enable it in "Administration Control Panel → Customise → Manage extensions".
+3. Configure the blocks in "Administration Control Panel → Extensions → Live
+   board update".
+
+## ACP
+
+The settings page is built dynamically from the block registry. For each block
+you can configure:
+
+- enabled/disabled state;
+- refresh interval in seconds from 5 to 3600.
+
+Settings are stored in the config under the following keys:
+
+- `liveboardupdate_<block>_enabled`
+- `liveboardupdate_<block>_interval`
+
+Values for bundled blocks are created by the migration. For custom blocks,
+missing keys mean "enabled" and a 60 second interval; saving settings in the ACP
+creates the keys automatically.
+
+## Routes
+
+- `/live/notifications` — notifications block
+- `/live/pm` — private messages block
+- `/live/online` — online users block
+- `/live/{block}` — generic route for registered blocks
+
+All routes respond only to AJAX requests (`X-Requested-With:
+XMLHttpRequest`) and return a JSON envelope:
+
+```json
+{
+    "success": true,
+    "block": "pm",
+    "data": { "unread_count": 2 },
+    "time": 1767225600
+}
+```
+
+Error responses look like `{"success": false, "block": "...", "error": "..."}`
+with the corresponding HTTP status. Valid AJAX requests call
+`update_session_infos()` to keep the session alive; `session_page` is not
+changed.
+
+## Creating a custom block
+
+A block consists of a PHP service and a client-side handler.
+
+### 1. Block PHP service
+
+Create a class implementing
+`rxu\liveboardupdate\blocks\live_block_interface`:
+
+```php
+<?php
+namespace vendor\myext\blocks;
+
+use rxu\liveboardupdate\blocks\live_block_interface;
+
+class example_block implements live_block_interface
+{
+    public function get_name()
+    {
+        return 'example';
+    }
+
+    public function get_title()
+    {
+        return 'MYEXT_BLOCK_EXAMPLE';
+    }
+
+    public function is_available()
+    {
+        return true;
+    }
+
+    public function get_data(array $params)
+    {
+        return ['value' => 42];
+    }
+}
+```
+
+The block name (`get_name()`) must match `[a-z0-9_]+`. `get_title()` returns a
+language key used in the ACP. `is_available()` checks whether the block can be
+served for the current user (permissions, board configuration). `get_data()`
+receives normalized parameters:
+
+- `redirect` — validated local path of the current page (for "mark read"
+  links);
+- `item`, `item_id` — online list context.
+
+If the block needs its own request parameters, inject the `@request` service and
+read them directly.
+
+Register the service in the extension's `config/services.yml`:
+
+```yaml
+services:
+    vendor.myext.block.example:
+        class: vendor\myext\blocks\example_block
+        arguments:
+            - '@config'
+        tags:
+            - { name: rxu.liveboardupdate.live_block }
+```
+
+After that the block appears in the registry, the generic `/live/{block}` route
+and the ACP settings page.
+
+### 2. Client-side handler
+
+Include the extension JS, for example via the
+`styles/all/template/event/overall_footer_after.html` template:
+
+```html
+{% INCLUDEJS '@vendor_myext/example_block.js' %}
+```
+
+and register the handler in the `rxu.liveboardupdate` namespace:
+
+```js
+(function($, window) {
+    'use strict';
+
+    if (!window.rxu || !window.rxu.liveboardupdate || typeof window.rxu.liveboardupdate.registerBlock !== 'function') {
+        return;
+    }
+
+    window.rxu.liveboardupdate.registerBlock('example', {
+        isActive: function(blockConfig) {
+            return $('[data-example-target]').length > 0;
+        },
+        params: function(blockConfig) {
+            return { page: window.location.pathname + window.location.search };
+        },
+        handle: function(data, blockConfig, response) {
+            $('[data-example-target]').text(data.value);
+        }
+    });
+})(jQuery, window);
+```
+
+A handler may define:
+
+- `isActive(blockConfig)` — return `false` to skip polling for this block on
+  the current page;
+- `params(blockConfig)` — extra GET parameters for the request;
+- `handle(data, blockConfig, response)` — update the DOM using `response.data`.
+
+Registration works both before and after DOM ready (the handler starts
+immediately after registration if the DOM is already ready). The built-in
+handlers (`notifications`, `pm`, `online`) use the same mechanism.
+
+## Notes
+
+- The online block wraps the original `TOTAL_USERS_ONLINE` and
+  `LOGGED_IN_USER_LIST` values in `span[data-liveboardupdate]` elements and
+  updates only their contents, leaving `RECORD_USERS`, `LEGEND` and content
+  injected by other extensions untouched.
+- For notifications without a URL, the "mark read" link is rebuilt with
+  `redirect` pointing to the real current page URL; the server accepts only
+  local addresses and converts them to a path relative to the phpBB root.
+- Rendered notification updates rebind `data-ajax` handlers via
+  `phpbb.ajaxify`.

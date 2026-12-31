@@ -1,5 +1,7 @@
 # Live Board Update
 
+English version: [README.en.md](README.en.md)
+
 Расширение phpBB 3.3 для «живого» обновления элементов шапки без перезагрузки
 страницы:
 
