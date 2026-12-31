@@ -42,6 +42,19 @@ class live_controller_test extends \phpbb_test_case
 		$this->registry = $this->createMock(\rxu\liveblocks\core\block_registry::class);
 		$this->settings = $this->createMock(\rxu\liveblocks\core\settings::class);
 		$this->user = $this->createMock(\phpbb\user::class);
+		$this->user->data = [
+			'user_id'			=> 2,
+			'user_form_salt'	=> 'test_form_salt',
+		];
+		$this->user->session_id = 'test_session';
+	}
+
+	protected function session_params($user_id = 2, $hash = null)
+	{
+		return [
+			'session_user_id'	=> $user_id,
+			'session_hash'		=> $hash === null ? \rxu\liveblocks\core\session_token::generate($this->user) : $hash,
+		];
 	}
 
 	protected function set_board_url($scheme, $host, $port, $path, $cookie_secure = 0)
@@ -198,11 +211,11 @@ class live_controller_test extends \phpbb_test_case
 	{
 		$this->set_board_url('http', 'example.test', 80, '/phpBB');
 
-		$request = $this->create_request(true, [
+		$request = $this->create_request(true, array_merge($this->session_params(), [
 			'page'		=> '/phpBB/viewtopic.php?f=2&amp;t=3',
 			'item'		=> 'user',
 			'item_id'	=> '2',
-		]);
+		]));
 		$block_data = ['online_userlist' => 'users', 'total_online' => 'total'];
 		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 
@@ -243,11 +256,11 @@ class live_controller_test extends \phpbb_test_case
 
 	public function test_live_uses_defaults_for_missing_and_invalid_params()
 	{
-		$request = $this->create_request(true, [
+		$request = $this->create_request(true, array_merge($this->session_params(), [
 			'page'		=> 'relative/page.php',
 			'item'		=> 'INVALID-ITEM',
 			'item_id'	=> '-5',
-		]);
+		]));
 		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
 
 		$this->registry->method('get_block')
@@ -273,6 +286,80 @@ class live_controller_test extends \phpbb_test_case
 		$this->assertSame(200, $response->getStatusCode());
 		$content = json_decode($response->getContent(), true);
 		$this->assertSame(['unread_count' => 0], $content['data']);
+	}
+
+	public function session_mismatch_data()
+	{
+		return [
+			'missing'			=> [[]],
+			'user_id'			=> [['session_user_id' => 3]],
+			'session_hash'		=> [['session_hash' => 'invalid']],
+			'null_hash'			=> [['session_hash' => '']],
+		];
+	}
+
+	/**
+	 * @dataProvider session_mismatch_data
+	 */
+	public function test_live_rejects_mismatched_session_before_block_data(array $params)
+	{
+		$request = $this->create_request(true, $params);
+		$block = $this->createBlockForSessionTest();
+
+		$this->registry->method('get_block')
+			->with('pm')
+			->willReturn($block);
+		$this->settings->method('is_enabled')
+			->willReturn(true);
+		$block->expects($this->never())
+			->method('get_data');
+		$this->user->expects($this->never())
+			->method('update_session_infos');
+
+		$controller = $this->create_controller($request);
+		$response = $controller->live('pm');
+
+		$this->assertSame(403, $response->getStatusCode());
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'pm',
+			'error'		=> 'session_mismatch',
+		], json_decode($response->getContent(), true));
+	}
+
+	protected function createBlockForSessionTest()
+	{
+		$block = $this->createMock(\rxu\liveblocks\blocks\live_block_interface::class);
+		$block->method('is_available')
+			->willReturn(true);
+
+		return $block;
+	}
+
+	public function test_live_rejects_other_users_session_hash()
+	{
+		$request = $this->create_request(true, $this->session_params(3));
+		$block = $this->createBlockForSessionTest();
+
+		$this->registry->method('get_block')
+			->with('pm')
+			->willReturn($block);
+		$this->settings->method('is_enabled')
+			->willReturn(true);
+		$block->expects($this->never())
+			->method('get_data');
+		$this->user->expects($this->never())
+			->method('update_session_infos');
+
+		$controller = $this->create_controller($request);
+		$response = $controller->live('pm');
+
+		$this->assertSame(403, $response->getStatusCode());
+		$this->assertSame([
+			'success'	=> false,
+			'block'		=> 'pm',
+			'error'		=> 'session_mismatch',
+		], json_decode($response->getContent(), true));
 	}
 
 	public function get_local_redirect_data()

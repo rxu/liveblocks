@@ -12,6 +12,7 @@
 	var attempted = {};
 	var started = false;
 	var lastNotificationsHtml = null;
+	var baseTitle = null;
 
 	if (config && Array.isArray(config.blocks)) {
 		$.each(config.blocks, function(index, blockConfig) {
@@ -57,6 +58,13 @@
 
 		if (typeof instance.handler.params === 'function') {
 			params = $.extend(params, instance.handler.params(instance.config) || {});
+		}
+
+		if (config && config.session && typeof config.session === 'object') {
+			params = $.extend(params, {
+				session_user_id: config.session.user_id,
+				session_hash: config.session.hash
+			});
 		}
 
 		instance.xhr = $.ajax({
@@ -184,6 +192,24 @@
 		return $('a[href*="i=pm"] strong.badge').first();
 	}
 
+	function getBaseTitle() {
+		if (baseTitle !== null) {
+			return baseTitle;
+		}
+
+		var title = $('title').text();
+		var $badge = $('#notification_list_button').find('strong.badge').first();
+		var initialCount = $badge.length ? parseInt($badge.text(), 10) || 0 : 0;
+
+		if (initialCount > 0) {
+			title = title.replace(new RegExp('^\\(' + initialCount + '\\)\\s*'), '');
+		}
+
+		baseTitle = title;
+
+		return baseTitle;
+	}
+
 	function updateTitle(count) {
 		var $title = $('title');
 
@@ -191,8 +217,7 @@
 			return;
 		}
 
-		var originalTitle = $title.text().replace(/^\(\d+\)\s*/, '');
-		$title.text((count > 0 ? '(' + count + ') ' : '') + originalTitle);
+		$title.text((count > 0 ? '(' + count + ') ' : '') + getBaseTitle());
 	}
 
 	function updateNotifications(data) {
@@ -212,6 +237,10 @@
 			$ul.html(data.html);
 			lastNotificationsHtml = data.html;
 			bindAjax($ul.find('[data-ajax]'));
+
+			if (typeof window.phpbb !== 'undefined' && typeof window.phpbb.lazyLoadAvatars === 'function') {
+				window.phpbb.lazyLoadAvatars();
+			}
 		}
 
 		var count = parseInt(data.unread_count, 10) || 0;
@@ -332,6 +361,7 @@
 
 	$(function() {
 		started = true;
+		getBaseTitle();
 
 		$.each(blockConfigs, function(name) {
 			tryStart(name);

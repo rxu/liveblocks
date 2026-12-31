@@ -78,6 +78,14 @@ class listener_test extends \phpbb_test_case
 		return $block;
 	}
 
+	protected function expected_session()
+	{
+		return [
+			'user_id'	=> (int) $this->user->data['user_id'],
+			'hash'		=> \rxu\liveblocks\core\session_token::generate($this->user),
+		];
+	}
+
 	protected function mock_routes(array $urls)
 	{
 		$this->controller_helper->method('route')
@@ -135,6 +143,7 @@ class listener_test extends \phpbb_test_case
 
 		$this->assertTrue($template_vars['S_LIVEBLOCKS']);
 		$this->assertSame([
+			'session'	=> $this->expected_session(),
 			'blocks'	=> [
 				[
 					'name'		=> 'notifications',
@@ -187,6 +196,7 @@ class listener_test extends \phpbb_test_case
 		$this->create_listener()->page_header_after(new \phpbb\event\data([]));
 
 		$this->assertSame([
+			'session'	=> $this->expected_session(),
 			'blocks'	=> [
 				[
 					'name'		=> 'custom',
@@ -276,6 +286,7 @@ class listener_test extends \phpbb_test_case
 		], $assigned_vars);
 
 		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
+		$this->assertSame($this->expected_session(), $config['session']);
 		$this->assertSame([
 			[
 				'name'		=> 'online',
@@ -338,6 +349,7 @@ class listener_test extends \phpbb_test_case
 		], $assigned_vars);
 
 		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
+		$this->assertSame($this->expected_session(), $config['session']);
 		$online_config = $config['blocks'][0];
 		$this->assertSame('online', $online_config['name']);
 		$this->assertSame([
@@ -465,6 +477,7 @@ class listener_test extends \phpbb_test_case
 		$this->create_listener()->page_header_after($event);
 
 		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
+		$this->assertSame($this->expected_session(), $config['session']);
 		$this->assertSame([
 			[
 				'name'		=> 'notifications',
@@ -515,6 +528,7 @@ class listener_test extends \phpbb_test_case
 		], $assigned_vars);
 
 		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
+		$this->assertSame($this->expected_session(), $config['session']);
 		$this->assertSame([
 			[
 				'name'		=> 'online',
@@ -522,5 +536,39 @@ class listener_test extends \phpbb_test_case
 				'interval'	=> 60,
 			],
 		], $config['blocks']);
+	}
+
+	public function test_guest_session_token_binds_guest_session()
+	{
+		$this->user->data['user_id'] = ANONYMOUS;
+		$this->user->data['user_form_salt'] = '';
+		$this->registry->method('get_blocks')
+			->willReturn([
+				'online'	=> $this->create_block('online'),
+			]);
+		$this->mock_routes(['online' => '/live/online']);
+		$this->template->method('retrieve_var')
+			->willReturnMap([
+				['TOTAL_USERS_ONLINE', 'Total users online'],
+			]);
+
+		$template_vars = [];
+		$this->template->expects($this->once())
+			->method('assign_vars')
+			->willReturnCallback(function ($vars) use (&$template_vars)
+			{
+				$template_vars = $vars;
+			});
+
+		$event = new \phpbb\event\data([
+			'display_online_list'	=> true,
+		]);
+
+		$this->create_listener()->page_header_after($event);
+
+		$config = json_decode($template_vars['LIVEBLOCKS_CONFIG'], true);
+		$this->assertSame(ANONYMOUS, $config['session']['user_id']);
+		$this->assertNotEmpty($config['session']['hash']);
+		$this->assertTrue(\rxu\liveblocks\core\session_token::is_valid(ANONYMOUS, $config['session']['hash'], $this->user));
 	}
 }

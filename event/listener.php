@@ -12,6 +12,7 @@ namespace rxu\liveblocks\event;
 
 use rxu\liveblocks\blocks\online_block;
 use rxu\liveblocks\core\block_registry;
+use rxu\liveblocks\core\session_token;
 use rxu\liveblocks\core\settings;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -137,7 +138,13 @@ class listener implements EventSubscriberInterface
 		$this->template->assign_vars([
 			'S_LIVEBLOCKS'			=> true,
 			'LIVEBLOCKS_CONFIG'	=> json_encode(
-				['blocks' => $client_blocks],
+				[
+					'session'	=> [
+						'user_id'	=> (int) $this->user->data['user_id'],
+						'hash'		=> session_token::generate($this->user),
+					],
+					'blocks'	=> $client_blocks,
+				],
 				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 			),
 		]);

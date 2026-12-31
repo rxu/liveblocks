@@ -15,7 +15,7 @@ visible again, they resume. Failed requests use exponential backoff.
 
 ## Requirements
 
-- phpBB 3.3.0 or newer
+- phpBB 3.3.x (3.3.0 or newer; phpBB 4.0 is not supported)
 - PHP 7.2 or 8.x
 
 ## Installation
@@ -106,9 +106,12 @@ class example_block implements live_block_interface
 ```
 
 The block name (`get_name()`) must match `[a-z0-9_]+`. `get_title()` returns a
-language key used in the ACP. `is_available()` checks whether the block can be
-served for the current user (permissions, board configuration). `get_data()`
-receives normalized parameters:
+language key used in the ACP. Live Blocks loads only its own language files, so
+a third-party extension must load its own language file for the ACP, for
+example in a `core.user_setup` listener via the language service
+(`add_lang('common', 'vendor/myext')`). `is_available()` checks whether the
+block can be served for the current user (permissions, board configuration).
+`get_data()` receives normalized parameters:
 
 - `redirect` — validated local path of the current page (for "mark read"
   links).
@@ -183,11 +186,21 @@ handlers (`notifications`, `pm`, `online`) use the same mechanism.
   injected by other extensions untouched. On pages where core scopes the
   online list to a forum (`viewforum.php`, `viewtopic.php`), the client
   receives a session-signed scope token from the page-header listener; the
-  server validates it and serves the same forum-scoped list. Unsigned or
-  forged scope parameters fall back to the global list; guests do not get
-  scoped live updates because they have no secret signing salt.
+  server validates it and serves the same forum-scoped list. On every request
+  the server re-checks that the forum still exists and that the current
+  session may still view it (including `FORUMS_ACCESS` for passworded forums).
+  Unsigned, forged or no-longer-allowed scope parameters fall back to the
+  global list; guests do not get scoped live updates because they have no
+  secret signing salt.
+- Every request carries the session binding of the page that rendered
+  `LIVEBLOCKS_CONFIG` (`session_user_id` and `session_hash`). If the user or
+  session no longer matches, the endpoint returns HTTP 403 with
+  `error: "session_mismatch"` and the page stops polling.
 - For notifications without a URL, the "mark read" link is rebuilt with
   `redirect` pointing to the real current page URL; the server accepts only
   local addresses and converts them to a path relative to the phpBB root.
 - Rendered notification updates rebind `data-ajax` handlers via
-  `phpbb.ajaxify`.
+  `phpbb.ajaxify` and call `phpbb.lazyLoadAvatars()` for lazy-loaded avatars.
+- The notification title prefix is computed from the initial unread badge
+  once, so page titles starting with a number in parentheses (for example a
+  topic called `(2024) Results`) are not altered.

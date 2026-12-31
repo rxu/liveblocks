@@ -15,13 +15,92 @@ namespace rxu\liveblocks\tests\functional;
  */
 class liveblocks_test extends \phpbb_functional_test_case
 {
+	/** @var array */
+	protected $live_session_params = [];
+
 	static protected function setup_extensions()
 	{
 		return ['rxu/liveblocks'];
 	}
 
-	protected function ajax_request($path, array $params = [])
+	protected function get_current_sid()
 	{
+		$sid = '';
+
+		foreach (self::$cookieJar->all() as $cookie)
+		{
+			if (substr($cookie->getName(), -4) === '_sid')
+			{
+				$sid = $cookie->getValue();
+			}
+		}
+
+		return $sid;
+	}
+
+	protected function get_session_token_data($sid)
+	{
+		if ($sid === '')
+		{
+			return false;
+		}
+
+		$db = self::get_db();
+		$sql = 'SELECT s.session_user_id, u.user_form_salt
+			FROM ' . SESSIONS_TABLE . ' s, ' . USERS_TABLE . " u
+			WHERE s.session_id = '" . $db->sql_escape($sid) . "'
+				AND u.user_id = s.session_user_id";
+		$result = $db->sql_query_limit($sql, 1);
+		$row = $db->sql_fetchrow($result);
+		$db->sql_freeresult($result);
+
+		return $row;
+	}
+
+	protected function get_live_session_params($force = false)
+	{
+		$sid = $this->get_current_sid();
+
+		if (!$force && $sid !== '' && isset($this->live_session_params[$sid]))
+		{
+			return $this->live_session_params[$sid];
+		}
+
+		$row = $this->get_session_token_data($sid);
+
+		if (!$row)
+		{
+			self::request('GET', 'index.php');
+			$sid = $this->get_current_sid();
+			$row = $this->get_session_token_data($sid);
+		}
+
+		$this->assertIsArray($row);
+
+		$user = $this->createMock(\phpbb\user::class);
+		$user->data = [
+			'user_id'			=> (int) $row['session_user_id'],
+			'user_form_salt'	=> (string) $row['user_form_salt'],
+		];
+		$user->session_id = $sid;
+
+		$params = [
+			'session_user_id'	=> (int) $row['session_user_id'],
+			'session_hash'		=> \rxu\liveblocks\core\session_token::generate($user),
+		];
+
+		$this->live_session_params[$sid] = $params;
+
+		return $params;
+	}
+
+	protected function ajax_request($path, array $params = [], $include_session = true)
+	{
+		if ($include_session)
+		{
+			$params = array_merge($this->get_live_session_params(), $params);
+		}
+
 		self::$client->setServerParameter('HTTP_X_REQUESTED_WITH', 'XMLHttpRequest');
 
 		try
@@ -339,6 +418,40 @@ class liveblocks_test extends \phpbb_functional_test_case
 		{
 			$db->sql_query('UPDATE ' . USERS_TABLE . ' SET user_unread_privmsg = 0 WHERE user_id = 2');
 		}
+	}
+
+	public function test_ajax_requires_current_session_binding()
+	{
+		$this->login();
+
+		$session_params = $this->get_live_session_params(true);
+
+		$this->ajax_request('app.php/live/pm', $session_params, false);
+		$data = $this->get_json_response(200);
+		$this->assertTrue($data['success']);
+
+		$invalid_params = [
+			[],
+			['session_user_id' => 3, 'session_hash' => $session_params['session_hash']],
+			['session_user_id' => $session_params['session_user_id'], 'session_hash' => 'invalid'],
+		];
+
+		foreach ($invalid_params as $params)
+		{
+			$this->ajax_request('app.php/live/pm', $params, false);
+			$data = $this->get_json_response(403);
+			$this->assertSame([
+				'success'	=> false,
+				'block'		=> 'pm',
+				'error'		=> 'session_mismatch',
+			], $data);
+		}
+
+		// A stale page must not receive data after switching the account.
+		$this->logout();
+		$this->ajax_request('app.php/live/online', $session_params, false);
+		$data = $this->get_json_response(403);
+		$this->assertSame('session_mismatch', $data['error']);
 	}
 
 	public function test_ajax_online_returns_current_user()

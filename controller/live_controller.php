@@ -11,6 +11,7 @@
 namespace rxu\liveblocks\controller;
 
 use rxu\liveblocks\core\block_registry;
+use rxu\liveblocks\core\session_token;
 use rxu\liveblocks\core\settings;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
@@ -80,6 +81,18 @@ class live_controller
 				'success'	=> false,
 				'block'		=> $block_name,
 				'error'		=> 'unavailable',
+			], 403);
+		}
+
+		$session_user_id = (int) $this->request->variable('session_user_id', 0);
+		$session_hash = $this->request->variable('session_hash', '');
+
+		if (!session_token::is_valid($session_user_id, $session_hash, $this->user))
+		{
+			return $this->json_response([
+				'success'	=> false,
+				'block'		=> $block_name,
+				'error'		=> 'session_mismatch',
 			], 403);
 		}
 
