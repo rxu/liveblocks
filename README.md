@@ -1,56 +1,56 @@
 # Live Board Update
 
-English version: [README.en.md](README.en.md)
+Russian version: [README.ru.md](README.ru.md)
 
-Расширение phpBB 3.3 для «живого» обновления элементов шапки без перезагрузки
-страницы:
+phpBB 3.3 extension for live updates of header elements without reloading the
+page:
 
-- список последних уведомлений и счётчик непрочитанных уведомлений;
-- счётчик непрочитанных личных сообщений;
-- список онлайн-пользователей (`TOTAL_USERS_ONLINE` и `LOGGED_IN_USER_LIST`).
+- the latest notifications list and unread notifications counter;
+- the unread private messages counter;
+- the online users list (`TOTAL_USERS_ONLINE` and `LOGGED_IN_USER_LIST`).
 
-Блоки обновляются независимо друг от друга, с собственным интервалом и
-случайным разбросом (jitter). При скрытой вкладке опрос и heartbeat сессии
-останавливаются, при возврате на вкладку — возобновляются. При ошибках
-запроса интервал увеличивается (backoff).
+Blocks are updated independently, each with its own interval and random jitter.
+When the tab is hidden, polling and session heartbeat stop; when the tab becomes
+visible again, they resume. Failed requests use exponential backoff.
 
-## Требования
+## Requirements
 
-- phpBB 3.3.0 или новее
-- PHP 7.2 или 8.x
+- phpBB 3.3.0 or newer
+- PHP 7.2 or 8.x
 
-## Установка
+## Installation
 
-1. Скопируйте расширение в `ext/rxu/liveboardupdate`.
-2. Включите его в «Администрирование → Настройка → Управление расширениями».
-3. Настройте блоки в «Администрирование → Расширения → Live board update».
+1. Copy the extension to `ext/rxu/liveboardupdate`.
+2. Enable it in "Administration Control Panel → Customise → Manage extensions".
+3. Configure the blocks in "Administration Control Panel → Extensions → Live
+   board update".
 
 ## ACP
 
-Страница настроек строится динамически по реестру блоков. Для каждого блока
-доступны:
+The settings page is built dynamically from the block registry. For each block
+you can configure:
 
-- включение/отключение;
-- интервал обновления в секундах от 5 до 3600.
+- enabled/disabled state;
+- refresh interval in seconds from 5 to 3600.
 
-Настройки хранятся в конфиге под ключами:
+Settings are stored in the config under the following keys:
 
 - `liveboardupdate_<block>_enabled`
 - `liveboardupdate_<block>_interval`
 
-Для встроенных блоков значения создаются миграцией. Для пользовательских
-блоков отсутствующие ключи означают «включён» и интервал 60 секунд; при
-сохранении настроек в ACP ключи создаются автоматически.
+Values for bundled blocks are created by the migration. For custom blocks,
+missing keys mean "enabled" and a 60 second interval; saving settings in the ACP
+creates the keys automatically.
 
-## Маршруты
+## Routes
 
-- `/live/notifications` — блок уведомлений
-- `/live/pm` — блок личных сообщений
-- `/live/online` — блок онлайн-пользователей
-- `/live/{block}` — общий маршрут для зарегистрированных блоков
+- `/live/notifications` — notifications block
+- `/live/pm` — private messages block
+- `/live/online` — online users block
+- `/live/{block}` — generic route for registered blocks
 
-Все маршруты отвечают только на AJAX-запросы (`X-Requested-With:
-XMLHttpRequest`) и возвращают JSON-конверт:
+All routes respond only to AJAX requests (`X-Requested-With:
+XMLHttpRequest`) and return a JSON envelope:
 
 ```json
 {
@@ -61,18 +61,18 @@ XMLHttpRequest`) и возвращают JSON-конверт:
 }
 ```
 
-Ответы ошибок имеют вид `{"success": false, "block": "...", "error": "..."}`
-с соответствующим HTTP-статусом. На валидных AJAX-запросах вызывается
-`update_session_infos()`, что поддерживает сессию пользователя; `session_page`
-при этом не изменяется.
+Error responses look like `{"success": false, "block": "...", "error": "..."}`
+with the corresponding HTTP status. Valid AJAX requests call
+`update_session_infos()` to keep the session alive; `session_page` is not
+changed.
 
-## Создание собственного блока
+## Creating a custom block
 
-Блок состоит из PHP-сервиса и клиентского обработчика.
+A block consists of a PHP service and a client-side handler.
 
-### 1. PHP-сервис блока
+### 1. Block PHP service
 
-Создайте класс, реализующий
+Create a class implementing
 `rxu\liveboardupdate\blocks\live_block_interface`:
 
 ```php
@@ -105,19 +105,19 @@ class example_block implements live_block_interface
 }
 ```
 
-Имя блока (`get_name()`) должно соответствовать `[a-z0-9_]+`. `get_title()`
-возвращает языковой ключ, который используется в ACP. `is_available()`
-проверяет, можно ли отдавать блок текущему пользователю (права, настройки
-доски). Метод `get_data()` получает нормализованные параметры:
+The block name (`get_name()`) must match `[a-z0-9_]+`. `get_title()` returns a
+language key used in the ACP. `is_available()` checks whether the block can be
+served for the current user (permissions, board configuration). `get_data()`
+receives normalized parameters:
 
-- `redirect` — проверенный локальный путь текущей страницы (для ссылок
-  «отметить прочитанным»);
-- `item`, `item_id` — контекст онлайн-списка.
+- `redirect` — validated local path of the current page (for "mark read"
+  links);
+- `item`, `item_id` — online list context.
 
-Если блоку нужны собственные параметры запроса, внедрите сервис `@request` и
-читайте их через него.
+If the block needs its own request parameters, inject the `@request` service and
+read them directly.
 
-Зарегистрируйте сервис в `config/services.yml` расширения:
+Register the service in the extension's `config/services.yml`:
 
 ```yaml
 services:
@@ -129,20 +129,19 @@ services:
             - { name: rxu.liveboardupdate.live_block }
 ```
 
-После этого блок появится в реестре, общем маршруте `/live/{block}` и в
-настройках ACP.
+After that the block appears in the registry, the generic `/live/{block}` route
+and the ACP settings page.
 
-### 2. Клиентский обработчик
+### 2. Client-side handler
 
-Подключите JS расширения, например через шаблон
-`styles/all/template/event/overall_footer_after.html`:
+Include the extension JS, for example via the
+`styles/all/template/event/overall_footer_after.html` template:
 
 ```html
 {% INCLUDEJS '@vendor_myext/example_block.js' %}
 ```
 
-и зарегистрируйте обработчик в пространстве имён
-`rxu.liveboardupdate`:
+and register the handler in the `rxu.liveboardupdate` namespace:
 
 ```js
 (function($, window) {
@@ -166,25 +165,25 @@ services:
 })(jQuery, window);
 ```
 
-Обработчик может определить:
+A handler may define:
 
-- `isActive(blockConfig)` — вернуть `false`, чтобы не опрашивать блок на
-  текущей странице;
-- `params(blockConfig)` — дополнительные GET-параметры запроса;
-- `handle(data, blockConfig, response)` — обновление DOM по `response.data`.
+- `isActive(blockConfig)` — return `false` to skip polling for this block on
+  the current page;
+- `params(blockConfig)` — extra GET parameters for the request;
+- `handle(data, blockConfig, response)` — update the DOM using `response.data`.
 
-Регистрация возможна и до готовности DOM, и после неё (обработчик запустится
-сразу после регистрации). Обработчики встроенных блоков (`notifications`,
-`pm`, `online`) используют тот же механизм.
+Registration works both before and after DOM ready (the handler starts
+immediately after registration if the DOM is already ready). The built-in
+handlers (`notifications`, `pm`, `online`) use the same mechanism.
 
-## Примечания
+## Notes
 
-- Онлайн-блок оборачивает исходные значения `TOTAL_USERS_ONLINE` и
-  `LOGGED_IN_USER_LIST` в `span[data-liveboardupdate]` и обновляет только их
-  содержимое, не затрагивая `RECORD_USERS`, `LEGEND` и вставки других
-  расширений.
-- Для уведомлений без URL ссылка «отметить прочитанным» пересобирается с
-  `redirect` на реальный URL текущей страницы; сервер принимает только
-  локальные адреса и преобразует их в путь относительно корня phpBB.
-- Собранные обновления уведомлений повторно привязывают AJAX-обработчики
-  `data-ajax` через `phpbb.ajaxify`.
+- The online block wraps the original `TOTAL_USERS_ONLINE` and
+  `LOGGED_IN_USER_LIST` values in `span[data-liveboardupdate]` elements and
+  updates only their contents, leaving `RECORD_USERS`, `LEGEND` and content
+  injected by other extensions untouched.
+- For notifications without a URL, the "mark read" link is rebuilt with
+  `redirect` pointing to the real current page URL; the server accepts only
+  local addresses and converts them to a path relative to the phpBB root.
+- Rendered notification updates rebind `data-ajax` handlers via
+  `phpbb.ajaxify`.
