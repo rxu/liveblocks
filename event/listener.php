@@ -1,0 +1,148 @@
+<?php
+/**
+ *
+ * Live Board Update extension for the phpBB Forum Software package.
+ *
+ * @copyright (c) 2026, rxu, https://www.phpbbguru.net
+ * @license GNU General Public License, version 2 (GPL-2.0)
+ *
+ */
+
+namespace rxu\liveboardupdate\event;
+
+use rxu\liveboardupdate\core\block_registry;
+use rxu\liveboardupdate\core\settings;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+class listener implements EventSubscriberInterface
+{
+	/** @var block_registry */
+	protected $registry;
+
+	/** @var settings */
+	protected $settings;
+
+	/** @var \phpbb\template\template */
+	protected $template;
+
+	/** @var \phpbb\user */
+	protected $user;
+
+	/** @var \phpbb\controller\helper */
+	protected $controller_helper;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param block_registry            $registry
+	 * @param settings                  $settings
+	 * @param \phpbb\template\template  $template
+	 * @param \phpbb\user               $user
+	 * @param \phpbb\controller\helper  $controller_helper
+	 */
+	public function __construct(block_registry $registry, settings $settings, \phpbb\template\template $template, \phpbb\user $user, \phpbb\controller\helper $controller_helper)
+	{
+		$this->registry = $registry;
+		$this->settings = $settings;
+		$this->template = $template;
+		$this->user = $user;
+		$this->controller_helper = $controller_helper;
+	}
+
+	/**
+	 * {@inheritdoc}
+	 */
+	public static function getSubscribedEvents()
+	{
+		return [
+			'core.page_header_after'	=> 'page_header_after',
+		];
+	}
+
+	/**
+	 * Build the live update client configuration.
+	 *
+	 * @param \phpbb\event\data $event Event object
+	 * @return void
+	 */
+	public function page_header_after($event)
+	{
+		if (!empty($this->user->data['is_bot']))
+		{
+			return;
+		}
+
+		$client_blocks = [];
+
+		foreach ($this->registry->get_blocks() as $name => $block)
+		{
+			if (!$this->settings->is_enabled($name) || !$block->is_available())
+			{
+				continue;
+			}
+
+			if ($name === 'online')
+			{
+				if (empty($event['display_online_list']) || !$this->wrap_online_vars())
+				{
+					continue;
+				}
+			}
+
+			$block_config = [
+				'name'		=> $name,
+				'url'		=> $this->controller_helper->route('rxu_liveboardupdate_live', ['block' => $name]),
+				'interval'	=> $this->settings->get_interval($name),
+			];
+
+			if ($name === 'online')
+			{
+				$block_config['params'] = [
+					'item'		=> isset($event['item']) ? $event['item'] : 'forum',
+					'item_id'	=> isset($event['item_id']) ? max(0, (int) $event['item_id']) : 0,
+				];
+			}
+
+			$client_blocks[] = $block_config;
+		}
+
+		if (empty($client_blocks))
+		{
+			return;
+		}
+
+		$this->template->assign_vars([
+			'S_LIVEBOARDUPDATE'			=> true,
+			'LIVEBOARDUPDATE_CONFIG'	=> json_encode(
+				['blocks' => $client_blocks],
+				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+			),
+		]);
+	}
+
+	/**
+	 * Wrap online list template variables so the client can update only their content.
+	 *
+	 * @return bool Whether at least one online variable was wrapped
+	 */
+	protected function wrap_online_vars()
+	{
+		$wrapped = false;
+
+		$total_users_online = $this->template->retrieve_var('TOTAL_USERS_ONLINE');
+		if (!empty($total_users_online))
+		{
+			$this->template->assign_var('TOTAL_USERS_ONLINE', '<span data-liveboardupdate="total_online">' . $total_users_online . '</span>');
+			$wrapped = true;
+		}
+
+		$logged_in_user_list = $this->template->retrieve_var('LOGGED_IN_USER_LIST');
+		if (!empty($logged_in_user_list))
+		{
+			$this->template->assign_var('LOGGED_IN_USER_LIST', '<span data-liveboardupdate="online_userlist">' . $logged_in_user_list . '</span>');
+			$wrapped = true;
+		}
+
+		return $wrapped;
+	}
+}

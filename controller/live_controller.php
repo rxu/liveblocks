@@ -1,0 +1,221 @@
+<?php
+/**
+ *
+ * Live Board Update extension for the phpBB Forum Software package.
+ *
+ * @copyright (c) 2026, rxu, https://www.phpbbguru.net
+ * @license GNU General Public License, version 2 (GPL-2.0)
+ *
+ */
+
+namespace rxu\liveboardupdate\controller;
+
+use rxu\liveboardupdate\core\block_registry;
+use rxu\liveboardupdate\core\settings;
+use Symfony\Component\HttpFoundation\JsonResponse;
+
+class live_controller
+{
+	/** @var block_registry */
+	protected $registry;
+
+	/** @var settings */
+	protected $settings;
+
+	/** @var \phpbb\request\request_interface */
+	protected $request;
+
+	/** @var \phpbb\user */
+	protected $user;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param block_registry                     $registry
+	 * @param settings                           $settings
+	 * @param \phpbb\request\request_interface  $request
+	 * @param \phpbb\user                        $user
+	 */
+	public function __construct(block_registry $registry, settings $settings, \phpbb\request\request_interface $request, \phpbb\user $user)
+	{
+		$this->registry = $registry;
+		$this->settings = $settings;
+		$this->request = $request;
+		$this->user = $user;
+	}
+
+	/**
+	 * Handle a live block request.
+	 *
+	 * @param string $block Block name
+	 * @return JsonResponse
+	 */
+	public function live($block)
+	{
+		$block_name = (string) $block;
+
+		if (!$this->request->is_ajax())
+		{
+			return $this->json_response([
+				'success'	=> false,
+				'block'		=> $block_name,
+				'error'		=> 'ajax_only',
+			], 403);
+		}
+
+		$live_block = $this->registry->get_block($block_name);
+
+		if ($live_block === null)
+		{
+			return $this->json_response([
+				'success'	=> false,
+				'block'		=> $block_name,
+				'error'		=> 'not_found',
+			], 404);
+		}
+
+		if (!$this->settings->is_enabled($block_name) || !$live_block->is_available())
+		{
+			return $this->json_response([
+				'success'	=> false,
+				'block'		=> $block_name,
+				'error'		=> 'unavailable',
+			], 403);
+		}
+
+		$params = [
+			'redirect'	=> $this->get_local_redirect($this->request->variable('page', '')),
+			'item'		=> $this->get_item($this->request->variable('item', 'forum')),
+			'item_id'	=> max(0, (int) $this->request->variable('item_id', 0)),
+		];
+
+		// Keep the session alive. Core skips updating session_page for AJAX requests.
+		$this->user->update_session_infos();
+
+		return $this->json_response([
+			'success'	=> true,
+			'block'		=> $block_name,
+			'data'		=> $live_block->get_data($params),
+			'time'		=> time(),
+		]);
+	}
+
+	/**
+	 * Create a JSON response with cache prevention headers.
+	 *
+	 * @param array $data   Response payload
+	 * @param int   $status HTTP status code
+	 * @return JsonResponse
+	 */
+	protected function json_response(array $data, $status = 200)
+	{
+		$response = new JsonResponse($data, $status);
+		$response->headers->set('Cache-Control', 'private, no-store');
+		$response->headers->set('X-Content-Type-Options', 'nosniff');
+
+		return $response;
+	}
+
+	/**
+	 * Validate the item name used for online list filtering.
+	 *
+	 * @param string $item Item name
+	 * @return string
+	 */
+	protected function get_item($item)
+	{
+		$item = (string) $item;
+
+		if (!preg_match('/^[a-z][a-z0-9_]{0,31}$/', $item))
+		{
+			return 'forum';
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Validate a local page URL and convert it to a board-relative redirect.
+	 *
+	 * @param string $page Page URL sent by the client
+	 * @return string Board-relative path with query string or empty string
+	 */
+	protected function get_local_redirect($page)
+	{
+		$page = trim((string) $page);
+
+		if ($page === '' || preg_match('/[\x00-\x1F\x7F\\\\]/', $page))
+		{
+			return '';
+		}
+
+		// Request variables are HTML-escaped by phpBB.
+		$page = html_entity_decode($page, ENT_COMPAT, 'UTF-8');
+
+		$parts = parse_url($page);
+		$board = parse_url(generate_board_url());
+
+		if ($parts === false || $board === false || empty($parts['path']) || $parts['path'][0] !== '/')
+		{
+			return '';
+		}
+
+		if (isset($parts['user']) || isset($parts['pass']))
+		{
+			return '';
+		}
+
+		if (isset($parts['scheme']) || isset($parts['host']))
+		{
+			$scheme = isset($parts['scheme']) ? strtolower($parts['scheme']) : '';
+			$host = isset($parts['host']) ? strtolower($parts['host']) : '';
+			$board_scheme = isset($board['scheme']) ? strtolower($board['scheme']) : '';
+			$board_host = isset($board['host']) ? strtolower($board['host']) : '';
+
+			$port = isset($parts['port']) ? (int) $parts['port'] : (($scheme === 'https') ? 443 : 80);
+			$board_port = isset($board['port']) ? (int) $board['port'] : (($board_scheme === 'https') ? 443 : 80);
+
+			if ($scheme === '' || $host === '' || $scheme !== $board_scheme || $host !== $board_host || $port !== $board_port)
+			{
+				return '';
+			}
+		}
+
+		$path = rawurldecode($parts['path']);
+
+		if (strpos($path, "\0") !== false || strpos($path, '//') !== false || strpos($path, '\\') !== false || preg_match('#(^|/)\.\.(/|$)#', $path))
+		{
+			return '';
+		}
+
+		$board_path = isset($board['path']) ? rtrim($board['path'], '/') : '';
+
+		if ($board_path !== '')
+		{
+			if (strpos($path, $board_path . '/') !== 0)
+			{
+				return '';
+			}
+
+			$path = substr($path, strlen($board_path) + 1);
+		}
+		else
+		{
+			$path = ltrim($path, '/');
+		}
+
+		if ($path === '')
+		{
+			return '';
+		}
+
+		$redirect = $path;
+
+		if (isset($parts['query']) && $parts['query'] !== '')
+		{
+			$redirect .= '?' . $parts['query'];
+		}
+
+		return $redirect;
+	}
+}

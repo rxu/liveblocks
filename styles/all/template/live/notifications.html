@@ -1,0 +1,25 @@
+{% if loops.liveboardupdate_notifications is defined and loops.liveboardupdate_notifications|length > 0 %}
+	{% for notification in loops.liveboardupdate_notifications %}
+		<li class="{% if notification.UNREAD %}bg2{% endif %}{% if notification.STYLING %} {{ notification.STYLING }}{% endif %}{% if not notification.URL %} no-url{% endif %}">
+			{% if notification.URL %}
+				<a class="notification-block" href="{% if notification.UNREAD %}{{ notification.U_MARK_READ }}{% else %}{{ notification.URL }}{% endif %}" data-real-url="{{ notification.URL }}">
+			{% endif %}
+				{% if notification.AVATAR %}{{ notification.AVATAR }}{% else %}<img src="{{ T_THEME_PATH }}/images/no_avatar.gif" alt="" />{% endif %}
+				<div class="notification_text">
+					<p class="notification-title">{{ notification.FORMATTED_TITLE }}</p>
+					{% if notification.REFERENCE %}<p class="notification-reference">{{ notification.REFERENCE }}</p>{% endif %}
+					{% if notification.FORUM %}<p class="notification-forum">{{ notification.FORUM }}</p>{% endif %}
+					{% if notification.REASON %}<p class="notification-reason">{{ notification.REASON }}</p>{% endif %}
+					<p class="notification-time">{{ notification.TIME }}</p>
+				</div>
+			{% if notification.URL %}</a>{% endif %}
+			{% if notification.UNREAD %}
+				<a href="{{ notification.U_MARK_READ }}" class="mark_read icon-mark" data-ajax="notification.mark_read" title="{{ lang('MARK_READ') }}">
+					<i class="icon fa-check-circle icon-xl fa-fw" aria-hidden="true"></i><span class="sr-only">{{ lang('MARK_READ') }}</span>
+				</a>
+			{% endif %}
+		</li>
+	{% endfor %}
+{% else %}
+	<li class="no_notifications">{{ lang('NO_NOTIFICATIONS') }}</li>
+{% endif %}

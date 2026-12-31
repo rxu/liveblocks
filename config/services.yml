@@ -1,0 +1,65 @@
+services:
+    rxu.liveboardupdate.listener:
+        class: rxu\liveboardupdate\event\listener
+        arguments:
+            - '@rxu.liveboardupdate.block_registry'
+            - '@rxu.liveboardupdate.settings'
+            - '@template'
+            - '@user'
+            - '@controller.helper'
+        tags:
+            - { name: event.listener }
+
+    rxu.liveboardupdate.settings:
+        class: rxu\liveboardupdate\core\settings
+        arguments:
+            - '@config'
+
+    rxu.liveboardupdate.block_registry:
+        class: rxu\liveboardupdate\core\block_registry
+        arguments:
+            - '@rxu.liveboardupdate.blocks_collection'
+
+    rxu.liveboardupdate.blocks_collection:
+        class: phpbb\di\service_collection
+        arguments:
+            - '@service_container'
+        tags:
+            - { name: service_collection, tag: rxu.liveboardupdate.live_block }
+
+    rxu.liveboardupdate.block.notifications:
+        class: rxu\liveboardupdate\blocks\notifications_block
+        arguments:
+            - '@config'
+            - '@user'
+            - '@notification_manager'
+            - '@template'
+            - '@path_helper'
+            - '%core.root_path%'
+            - '%core.php_ext%'
+        tags:
+            - { name: rxu.liveboardupdate.live_block }
+
+    rxu.liveboardupdate.block.pm:
+        class: rxu\liveboardupdate\blocks\pm_block
+        arguments:
+            - '@config'
+            - '@user'
+            - '@auth'
+        tags:
+            - { name: rxu.liveboardupdate.live_block }
+
+    rxu.liveboardupdate.block.online:
+        class: rxu\liveboardupdate\blocks\online_block
+        arguments:
+            - '@config'
+        tags:
+            - { name: rxu.liveboardupdate.live_block }
+
+    rxu.liveboardupdate.live_controller:
+        class: rxu\liveboardupdate\controller\live_controller
+        arguments:
+            - '@rxu.liveboardupdate.block_registry'
+            - '@rxu.liveboardupdate.settings'
+            - '@request'
+            - '@user'

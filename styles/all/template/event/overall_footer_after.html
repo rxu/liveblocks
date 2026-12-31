@@ -1,0 +1,6 @@
+{% if not S_IS_BOT and S_LIVEBOARDUPDATE %}
+<script>
+var LIVEBOARDUPDATE_CONFIG = {{ LIVEBOARDUPDATE_CONFIG }};
+</script>
+{% INCLUDEJS '@rxu_liveboardupdate/liveboardupdate.js' %}
+{% endif %}

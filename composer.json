@@ -1,0 +1,25 @@
+{
+    "name": "rxu/liveboardupdate",
+    "type": "phpbb-extension",
+    "description": "Live updates notifications, private message counter and online users list without reloading the page.",
+    "homepage": "https://www.phpbbguru.net",
+    "version": "1.0.0",
+    "time": "2026-12-31",
+    "license": "GPL-2.0-only",
+    "authors": [
+        {
+            "name": "rxu",
+            "homepage": "https://www.phpbbguru.net",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^7.2 || ^8.0"
+    },
+    "extra": {
+        "display-name": "Live board update",
+        "soft-require": {
+            "phpbb/phpbb": ">=3.3.0"
+        }
+    }
+}
